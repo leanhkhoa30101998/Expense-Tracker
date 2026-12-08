@@ -1,0 +1,448 @@
+# PROJECT.md — Sổ Chi Tiêu (Expense Tracker)
+
+Tài liệu này là nguồn sự thật duy nhất (single source of truth) về phạm vi, kiến trúc, dữ liệu, API và kế hoạch thực hiện. Agent (Codex/Claude) đọc file này trước mỗi task, làm đúng thứ tự trong mục **10. Kế hoạch thực hiện**, và tick `[x]` khi task đạt Definition of Done.
+
+---
+
+## 1. Mục tiêu
+
+Xây một ứng dụng ghi lại chi tiêu và thu nhập hằng ngày, chia theo ví và danh mục, xem theo lịch, chuyển tiền giữa các ví và xem báo cáo. Chức năng tham chiếu từ app mẫu `https://sapgiauroi.vercel.app/` ("Expense Management").
+
+Ba yêu cầu nền tảng xuyên suốt:
+1. **Một codebase giao diện chạy trên điện thoại, tablet và máy tính** (responsive, không làm ba bản riêng).
+2. **Dễ đóng gói thành app iOS/Android** mà không viết lại: web app → PWA → bọc bằng Capacitor (mục 4).
+3. **API độc lập với client**, dùng được cho web, app native và client khác sau này.
+
+## 2. Các quyết định đã chốt
+
+| Chủ đề | Quyết định v1 | Để sau |
+|---|---|---|
+| Đăng nhập | **Chỉ Google** | Sign in with Apple khi phát hành iOS (mục 4.4) |
+| Người dùng | Mỗi người một sổ riêng | **v2:** nhiều người dùng chung một sổ |
+| Tiền tệ | **Chỉ VND**, không quy đổi tỷ giá | v2: đa tiền tệ |
+| Import CSV (PayPay) | Không làm | Backlog |
+| Xoá dữ liệu | Xoá mềm: `DELETE` gắn `archivedAt` cho ví/danh mục hoặc `deletedAt` cho giao dịch/chuyển tiền; loại khỏi danh sách đang hoạt động | Khôi phục qua UI |
+| Cô lập dữ liệu | Mỗi `ownerId` có ví, danh mục, giao dịch và chuyển tiền riêng; server kiểm tra cả ID bản ghi lẫn ID được tham chiếu | v2: quyền theo sổ chung |
+| Tổng số dư | Chỉ cộng số dư ví đang hoạt động (`archivedAt IS NULL`); ví đã ẩn không được tính | — |
+| Số dư âm | Cho phép số dư âm sau khi chi hoặc chuyển tiền; không chặn vì thiếu số dư | — |
+| Số dư ban đầu | Cho sửa `initialBalance` kể cả khi ví đã phát sinh giao dịch | — |
+
+## 3. Chức năng
+
+| # | Chức năng | Mô tả | Bản |
+|---|---|---|---|
+| F1 | Đăng nhập Google / đăng xuất | Nút "Đăng nhập với Google"; màn "Welcome back, <tên>" khi đang tải phiên | v1.0 |
+| F2 | Lịch tháng (màn chính) | Lịch T2→CN, điều hướng tháng `‹ ›` và năm `« »`, hôm nay highlight, T7/CN màu đỏ, ngày có giao dịch hiện tổng rút gọn. Chọn ngày để xem giao dịch | v1.0 |
+| F3 | Tổng tháng | Thanh dưới lịch: tổng chi (đỏ) / tổng thu (xanh) của tháng đang xem | v1.0 |
+| F4 | Thêm / sửa / xoá giao dịch | Tab Chi / Thu, số tiền, danh mục, ngày (mặc định hôm nay), ví, ghi chú | v1.0 |
+| F5 | Danh mục | Lưới icon. Mặc định chi: Ăn uống, Đi lại, Mua sắm, Bia, Cà phê, Cân đối, Điện-Gas-Internet, Giải trí, Nhà cửa, Du lịch, Sức khoẻ, Thể thao, Sự kiện, Spa, Đầu tư, Khác. Thu: Lương, Thưởng, Phụ cấp, Lãi đầu tư, Thu khác. Thêm/sửa/ẩn/sắp xếp | v1.0 |
+| F6 | Ví | Tổng tất cả ví + danh sách ví và số dư. Ví mặc định "Chi tiêu" | v1.0 |
+| F7 | Chuyển tiền giữa ví | Ví nguồn → ví đích, hiện số dư hai ví, số tiền | v1.0 |
+| F8 | Báo cáo | Lọc Chi/Thu, năm, tháng (hoặc cả năm), biểu đồ tròn / cột; trạng thái trống | v1.0 |
+| F9 | PWA | Cài lên màn hình chính, mở như app, có offline shell | v1.0 |
+| F10 | Export CSV | Xuất giao dịch theo khoảng ngày | v1.1 |
+| F11 | Tìm kiếm | Tìm giao dịch theo ghi chú | v1.1 |
+| F12 | App iOS/Android | Đóng gói Capacitor, đăng nhập Google native | v1.2 |
+| F13 | Khoá app | Sinh trắc học (thay "FaceID" của app mẫu) | v1.2 |
+| F14 | Sổ chung nhiều người | Mời thành viên, phân quyền | v2 |
+| F15 | Đa tiền tệ | Ví theo tiền tệ, chuyển ví khác tiền tệ | v2 |
+
+## 4. Đa nền tảng và đóng gói app
+
+### 4.1 Chiến lược
+- **Giai đoạn 1 (v1.0):** React SPA responsive + PWA. Dùng ngay trên trình duyệt điện thoại, tablet, máy tính và "Add to Home Screen".
+- **Giai đoạn 2 (v1.2):** bọc chính bản build web đó bằng **Capacitor 8** để ra app iOS/Android, tái sử dụng gần như 100% code giao diện. Không dùng React Native vì phải viết lại toàn bộ UI.
+- Mọi thứ phụ thuộc nền tảng đi qua **lớp `src/platform/`** (mục 4.3), nên lúc thêm Capacitor chỉ cần thêm adapter, không sửa tính năng.
+
+### 4.2 Breakpoint và bố cục
+
+Dùng breakpoint Tailwind mặc định; thiết kế từ điện thoại lên.
+
+| Thiết bị | Breakpoint | Điều hướng | Màn Lịch | Form giao dịch | Báo cáo |
+|---|---|---|---|---|---|
+| Điện thoại | `< md` (< 768px) | Bottom nav 3 tab (Ví · Ghi chép · Báo cáo) + nút `+` nổi | Một cột: lịch → thanh tổng → danh sách ngày | Drawer trượt từ dưới lên | Một biểu đồ, bộ lọc xếp dọc |
+| Tablet | `md`–`lg` (768–1279px) | Navigation rail bên trái (icon + nhãn) | Hai cột: lịch bên trái, giao dịch của ngày bên phải | Dialog giữa màn hình | Biểu đồ + bảng danh mục cạnh nhau |
+| Máy tính | `≥ xl` (≥ 1280px) | Sidebar có tên app và avatar | Ba vùng: lịch, giao dịch của ngày, panel tổng tháng + số dư ví | Dialog; phím tắt `N` thêm giao dịch, `Esc` đóng | Tròn và cột hiển thị cùng lúc |
+
+Quy tắc chung:
+- Nội dung chính giới hạn `max-w-screen-xl`, căn giữa.
+- Component responsive dùng chung một API: `ResponsiveSheet` = Drawer trên điện thoại, Dialog từ `md` trở lên (mẫu "Drawer/Dialog" của shadcn). `AppShell` chọn BottomNav / NavRail / Sidebar theo breakpoint.
+- Không có tương tác chỉ dùng hover; vùng chạm ≥ 44×44px; hỗ trợ bàn phím và focus rõ ràng trên máy tính.
+- Tôn trọng safe area (`env(safe-area-inset-*)`) cho tai thỏ và thanh home trên iOS.
+- Xoay ngang trên điện thoại vẫn dùng được (không khoá hướng).
+
+### 4.3 Lớp nền tảng `apps/web/src/platform/`
+
+Tính năng chỉ gọi các interface này, không gọi thẳng `window`, `localStorage` hay plugin native.
+
+| Interface | Web (v1.0) | Capacitor (v1.2) |
+|---|---|---|
+| `authStorage` (lưu refresh token) | Không lưu ở JS — dùng cookie httpOnly | Keychain/Keystore qua plugin secure storage |
+| `authCoordinator` (phối hợp refresh) | Khoá và thông báo giữa các tab cùng origin | Khoá trong cùng tiến trình app |
+| `googleSignIn()` → `idToken` | Google Identity Services | `@capgo/capacitor-social-login` |
+| `saveFile(name, blob)` (export) | Tải file qua `<a download>` | Filesystem + Share sheet |
+| `haptics.tap()` | no-op | Haptics plugin |
+| `platform.isNative` | `false` | `true` |
+
+### 4.4 Ràng buộc để app native chạy được (áp dụng ngay từ v1.0)
+1. **Đăng nhập bằng Google ID token, không dùng redirect OAuth.** Client (web hoặc native) lấy ID token từ Google rồi gửi `POST /auth/google`; server xác minh bằng `google-auth-library`. Một luồng duy nhất cho mọi nền tảng.
+2. **Server hỗ trợ hai cách mang token:** web dùng cookie httpOnly; app native gửi `Authorization: Bearer <access>` và refresh token trong body. Header `X-Client: web|native` quyết định server trả token qua cookie hay trong JSON.
+3. **URL API cấu hình được** qua `VITE_API_URL` (luôn là URL tuyệt đối). Bản web production trỏ về chính domain web (Vercel rewrite `/api/*` sang project API, xem mục 12.3); app native trỏ thẳng tới domain API.
+4. **CORS** cho phép origin web và `capacitor://localhost`, `https://localhost` (Android).
+5. **Không phụ thuộc Service Worker cho logic nghiệp vụ**; SW chỉ cache shell (trong Capacitor, file đã nằm sẵn trong app).
+6. Khi phát hành iOS: Apple yêu cầu có **Sign in with Apple** nếu app chỉ cho đăng nhập bằng bên thứ ba như Google. Đã để sẵn cột `appleId` và endpoint dự kiến `POST /auth/apple` (v1.2).
+
+## 5. Giao diện — template
+
+**Tham khảo: `satnaing/shadcn-admin`** (MIT, React + Vite + TypeScript + Tailwind + shadcn/ui). Dùng để lấy theme, cách tổ chức layout và component; **khởi tạo project sạch bằng shadcn CLI**, không clone cả template.
+
+- Nền gradient tím → xanh lá như app mẫu (CSS variables), có dark mode.
+- Icon danh mục: lucide-react. Biểu đồ: shadcn `Chart` (Recharts).
+- Nhập tiền: `inputMode="numeric"`, tự định dạng `1.234.000 ₫`.
+- PWA: `vite-plugin-pwa`.
+
+## 6. Tech stack
+
+| Lớp | Lựa chọn | Ghi chú |
+|---|---|---|
+| Monorepo | pnpm workspaces | `apps/web`, `apps/api`, `packages/shared` (sau thêm `apps/mobile` cho Capacitor nếu muốn tách) |
+| Ngôn ngữ | TypeScript strict | Node.js 22 LTS |
+| Backend | Fastify 5 + `@fastify/cookie`, `@fastify/cors`, `@fastify/rate-limit`, `@fastify/helmet` | |
+| Validation | Zod (chung FE/BE) + `fastify-type-provider-zod` | |
+| ORM / DB | Prisma + PostgreSQL 16 | |
+| Auth | Google ID token (`google-auth-library`) → JWT access 15 phút + refresh token xoay vòng 30 ngày | Refresh token lưu hash trong DB |
+| Frontend | React 19 + Vite + TanStack Router + TanStack Query + React Hook Form + Zod | |
+| UI | Tailwind CSS v4 + shadcn/ui + lucide-react + Recharts | |
+| Ngày tháng | date-fns | Ngày giao dịch dạng `DATE` |
+| Test | Vitest, `fastify.inject`, Playwright (3 viewport: 390×844, 820×1180, 1440×900) | |
+| App native (v1.2) | Capacitor 8 + `@capgo/capacitor-social-login` | |
+| Dev env | Docker Compose (Postgres) | Giai đoạn hiện tại: chỉ chạy local |
+| Deploy (miễn phí) | Web + API: **Vercel Hobby** (API chạy dạng Vercel Function) · DB: **Neon Free** | Chi tiết và lý do ở mục 12 |
+| Chất lượng | ESLint + Prettier + `tsc --noEmit` + Husky/lint-staged | |
+
+## 7. Cấu trúc thư mục
+
+```
+expense-tracker/
+├─ CLAUDE.md / AGENTS.md (symlink) / PROJECT.md / README.md
+├─ docker-compose.yml, package.json, pnpm-workspace.yaml, .env.example
+├─ packages/shared/src/
+│  ├─ schemas/          # zod: auth, wallet, category, transaction, transfer, stats, report
+│  ├─ money.ts          # parse/format VND bằng bigint
+│  └─ index.ts
+├─ apps/api/
+│  ├─ prisma/schema.prisma, migrations/, seed.ts
+│  └─ src/
+│     ├─ app.ts, server.ts, config/env.ts
+│     ├─ plugins/       # prisma, auth (cookie + bearer), error-handler
+│     ├─ modules/<name>/  <name>.routes.ts | .service.ts | .repo.ts | .test.ts
+│     │   auth, me, wallets, categories, transactions, transfers, stats, reports, export
+│     └─ lib/           # dates, errors, google-verify
+└─ apps/web/
+   ├─ capacitor.config.ts         # thêm ở v1.2
+   └─ src/
+      ├─ platform/                # mục 4.3: index.ts chọn adapter web | native
+      ├─ routes/                  # /login, /, /wallets, /reports, /settings
+      ├─ components/ui/           # shadcn
+      ├─ components/layout/       # AppShell, BottomNav, NavRail, Sidebar, ResponsiveSheet
+      ├─ components/              # CalendarMonth, MonthTotalsBar, DayTransactions, TransactionForm, CategoryGrid, AmountInput, WalletList, TransferForm, ReportChart
+      ├─ features/<name>/api.ts   # hook TanStack Query
+      ├─ lib/                     # apiClient, format, queryClient, i18n/vi.ts
+      └─ styles/
+```
+
+## 8. Mô hình dữ liệu (Prisma)
+
+Tiền lưu `BigInt` (VND không có xu, 1 đơn vị = 1 đồng). Không dùng `Float`.
+
+Để sẵn đường cho v2 (sổ chung, đa tiền tệ) mà không làm phức tạp v1:
+- Mọi truy vấn dữ liệu đi qua repo, luôn lọc theo `ownerId` lấy từ phiên. Ở v2 thay bằng `ledgerId` + kiểm tra quyền tại một chỗ (plugin `scope`).
+- Cột `currency` có trên `Wallet` nhưng v1 chỉ cho phép `VND` (validate ở zod).
+
+### 8.1 Quy tắc xoá mềm và sở hữu dữ liệu
+
+- `DELETE` ví/danh mục gắn `archivedAt`; mục đã ẩn không xuất hiện trong danh sách quản lý đang hoạt động hoặc bộ chọn của form. Cho phép ẩn cả khi đã có giao dịch; không trả 409 chỉ vì đã được sử dụng.
+- Không xoá dây chuyền giao dịch/chuyển tiền khi ẩn ví hoặc danh mục. Lịch sử và báo cáo vẫn giữ các giao dịch chưa bị xoá cùng thông tin ví/danh mục liên quan; việc ẩn danh mục không thay đổi tổng Thu/Chi.
+- Tạo giao dịch/chuyển tiền chỉ được tham chiếu ví/danh mục đang hoạt động của chính `ownerId` trong phiên. Khi sửa giao dịch cũ, được giữ nguyên tham chiếu đã ẩn để sửa tiền/ngày/ghi chú; thay tham chiếu phải chọn mục đang hoạt động. Loại danh mục phải khớp `Transaction.type`; không đổi loại danh mục đã có giao dịch sang Thu/Chi khác.
+- Mọi ID từ body/query/path (`walletId`, `categoryId`, `fromWalletId`, `toWalletId`, ID sắp xếp, ...) đều được kiểm tra trong phạm vi người dùng. ID không tồn tại hoặc thuộc người khác trả 404; tham chiếu thuộc mình nhưng đã ẩn không hợp lệ cho thao tác mới trả 422. Kiểm tra và ghi dữ liệu phải bảo đảm nhất quán trong transaction.
+- Xoá lặp lại bản ghi thuộc mình trả 204, giữ nguyên mốc xoá ban đầu. Truy vấn/sửa trực tiếp mục đã ẩn trả 404; đọc tham chiếu phục vụ lịch sử được xử lý nội bộ trong repo.
+
+### 8.2 Chống ghi trùng
+
+- `POST /transactions` và `POST /transfers` bắt buộc header `Idempotency-Key` (chuỗi 1–128 ký tự). Client tạo một khóa cho mỗi lần người dùng chủ động tạo mới và giữ nguyên khóa khi retry cùng nội dung.
+- Lưu kết quả thành công trong `IdempotencyRecord`, duy nhất theo `(ownerId, operation, key)`. Cùng khóa và cùng payload đã chuẩn hoá trả lại HTTP status/body ban đầu; cùng khóa nhưng khác payload trả 409 `IDEMPOTENCY_CONFLICT`. Khóa của người khác hoặc endpoint khác không xung đột.
+- Sau xác thực và validation hình dạng request, kiểm tra kết quả đã lưu trước khi kiểm tra trạng thái hiện tại của ví/danh mục; retry một thao tác đã thành công không bị tạo lại hoặc bị từ chối chỉ vì tham chiếu vừa được ẩn.
+- Ghi nghiệp vụ và kết quả chống trùng trong cùng DB transaction. Hai request đồng thời cùng khóa chỉ được tạo một bản ghi nghiệp vụ; lỗi validation không lưu kết quả. V1 giữ record chống trùng, không tự dọn theo thời gian.
+
+### 8.3 Schema dự kiến
+
+```prisma
+enum TxType   { EXPENSE INCOME }
+enum Currency { VND }            // v2 thêm JPY, USD...
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  avatarUrl    String?
+  googleId     String   @unique
+  appleId      String?  @unique   // v1.2 (iOS)
+  timezone     String   @default("Asia/Ho_Chi_Minh")
+  createdAt    DateTime @default(now())
+  wallets      Wallet[]
+  categories   Category[]
+  transactions Transaction[]
+  transfers    Transfer[]
+  sessions     Session[]
+  idempotencyRecords IdempotencyRecord[]
+}
+
+model IdempotencyRecord {
+  id           String   @id @default(cuid())
+  ownerId      String
+  operation    String   // "POST /transactions" | "POST /transfers"
+  key          String   @db.VarChar(128)
+  requestHash  String   // hash payload đã chuẩn hoá
+  responseCode Int
+  responseBody Json     // tiền vẫn là chuỗi số nguyên
+  createdAt    DateTime @default(now())
+  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  @@unique([ownerId, operation, key])
+}
+
+model Session {                   // một bản ghi mỗi thiết bị đăng nhập
+  id               String    @id @default(cuid())
+  userId           String
+  refreshTokenHash String    @unique
+  client           String    // "web" | "native"
+  userAgent        String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Wallet {
+  id             String    @id @default(cuid())
+  ownerId        String
+  name           String
+  currency       Currency  @default(VND)
+  initialBalance BigInt    @default(0)
+  color          String?
+  icon           String?
+  sortOrder      Int       @default(0)
+  archivedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  owner          User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  @@unique([ownerId, name])
+}
+
+model Category {
+  id         String    @id @default(cuid())
+  ownerId    String
+  type       TxType
+  name       String
+  icon       String    // tên icon lucide
+  color      String?
+  sortOrder  Int       @default(0)
+  archivedAt DateTime?
+  owner      User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  @@unique([ownerId, type, name])
+}
+
+model Transaction {
+  id         String    @id @default(cuid())
+  ownerId    String
+  walletId   String
+  categoryId String
+  type       TxType
+  amount     BigInt    // > 0, dấu suy ra từ type
+  occurredOn DateTime  @db.Date
+  note       String?   @db.VarChar(500)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+  @@index([ownerId, occurredOn])
+}
+
+model Transfer {
+  id           String    @id @default(cuid())
+  ownerId      String
+  fromWalletId String
+  toWalletId   String
+  amount       BigInt    // v2: tách amountFrom / amountTo khi đa tiền tệ
+  occurredOn   DateTime  @db.Date
+  note         String?
+  createdAt    DateTime  @default(now())
+  deletedAt    DateTime?
+  @@index([ownerId, occurredOn])
+}
+```
+
+(Quan hệ `@relation` của Transaction/Transfer với Wallet/Category viết đầy đủ khi implement.)
+
+**Số dư ví** = `initialBalance + Σ thu − Σ chi − Σ chuyển ra + Σ chuyển vào` (bỏ bản ghi đã xoá). Tính bằng SQL tổng hợp, không lưu cột số dư.
+
+**Quy tắc số dư đã chốt:**
+- `total` tất cả ví chỉ cộng ví thuộc người dùng có `archivedAt IS NULL`, bao gồm cả số dư âm của các ví đó. Áp dụng thống nhất cho `/wallets`, `/stats/overview` và mọi nơi hiển thị tổng số dư. Ví đã ẩn vẫn giữ giao dịch và số dư để phục vụ lịch sử, nhưng không đóng góp vào `total`; báo cáo Thu/Chi vẫn tính các giao dịch chưa bị xoá của ví đó.
+- Cho phép chi/chuyển tiền vượt số dư hiện có, kể cả khi ví nguồn đã âm. Không có lỗi "không đủ số dư" hoặc ràng buộc DB bắt số dư không âm. `Transaction.amount` và `Transfer.amount` vẫn phải lớn hơn 0; số dư âm được suy ra từ phép tính.
+- `PATCH /wallets/:id` cho sửa `initialBalance` của ví đang hoạt động kể cả sau khi đã phát sinh giao dịch. Số dư ví và `total` thay đổi đúng bằng chênh lệch số dư ban đầu mới và cũ; không sửa giao dịch cũ hoặc tự tạo giao dịch thu/chi cân đối. Lịch và báo cáo Thu/Chi không thay đổi vì thao tác này.
+
+**Lần đăng nhập Google đầu tiên** tạo user và seed: ví "Chi tiêu" và các danh mục mặc định ở F5.
+
+## 9. API (REST, prefix `/api/v1`)
+
+Mọi route trừ `/health` và `/auth/*` yêu cầu đăng nhập và lọc theo `ownerId` của phiên. Tiền trong JSON là **chuỗi số nguyên** (`"566000"`).
+
+| Method | Path | Mô tả |
+|---|---|---|
+| GET | `/health` | Kiểm tra sống |
+| POST | `/auth/google` | Body `{ idToken }`. Xác minh với Google (audience = các client ID web/iOS/Android), upsert user, tạo `Session`. Web: set cookie. Native (`X-Client: native`): trả `{ accessToken, refreshToken }` |
+| POST | `/auth/refresh` | Lấy refresh token từ cookie hoặc body, xoay vòng |
+| POST | `/auth/logout` | Thu hồi session hiện tại |
+| POST | `/auth/dev-login` | **Chỉ khi `NODE_ENV` là `development`/`test`** — đăng nhập user giả, dùng cho test và E2E |
+| GET / PATCH | `/me` | Thông tin user (tên, avatar, timezone) |
+| GET / DELETE | `/me/sessions`, `/me/sessions/:id` | Xem / đăng xuất từng thiết bị |
+| GET / POST | `/wallets` | Danh sách ví đang hoạt động kèm `balance` + `total` (chỉ cộng ví đang hoạt động, có thể âm) / tạo ví |
+| PATCH / DELETE | `/wallets/:id` | Sửa (gồm `initialBalance` dù đã có giao dịch) / ẩn (archive) |
+| GET / POST | `/categories?type=EXPENSE` | Danh sách / tạo |
+| PATCH / DELETE | `/categories/:id` | Sửa / ẩn |
+| PUT | `/categories/order` | `[{ id, sortOrder }]` |
+| GET | `/transactions?from&to&walletId&categoryId&type&q&cursor&limit` | Danh sách, phân trang cursor |
+| POST / PATCH / DELETE | `/transactions`, `/transactions/:id` | Tạo / sửa / xoá mềm |
+| GET / POST / DELETE | `/transfers`, `/transfers/:id` | Lịch sử / tạo / huỷ |
+| GET | `/stats/calendar?month=2026-12` | `{ days: [{ date, expense, income }], totals: { expense, income } }` |
+| GET | `/stats/overview?month=2026-12` | Panel máy tính: tổng tháng, so với tháng trước, top 5 danh mục, số dư ví |
+| GET | `/reports/by-category?type&year&month?` | Cho biểu đồ tròn; bỏ `month` = cả năm |
+| GET | `/reports/monthly?type&year` | 12 cột cho biểu đồ cột |
+| GET | `/export.csv?from&to` | v1.1 — CSV UTF-8 BOM |
+
+Lỗi thống nhất: `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "details": {...} } }` với HTTP status đúng.
+
+### 9.1 Phiên đăng nhập và request đồng thời
+
+- Access JWT chứa ID session. Mọi request được bảo vệ kiểm tra session còn hiệu lực trong DB; logout hoặc thu hồi thiết bị có hiệu lực với cả access token đã cấp, không chờ hết 15 phút.
+- Refresh dùng thao tác DB nguyên tử có điều kiện theo hash token hiện tại, `expiresAt` và `revokedAt`; chỉ một request được thay hash và nhận bộ token mới. Refresh token cũ bị từ chối; không thu hồi toàn bộ session chỉ vì một request refresh trùng bị từ chối.
+- Client gom các request cần refresh về một lần refresh đang chạy; các request khác chờ kết quả và chỉ retry một lần. Web phối hợp giữa các tab qua adapter `platform/`; tab chờ phải kiểm tra lại phiên sau khi tab khác hoàn thành refresh. Refresh thất bại dẫn tới đăng nhập lại, không lặp vô hạn.
+- `X-Client` chỉ chọn cách truyền token, không chứng minh client đáng tin và không thay thế kiểm tra quyền/CSRF. Khi nhận đồng thời cookie access và Bearer, API từ chối request để tránh chọn nhầm phiên.
+- Chống CSRF cho luồng web: các request ghi dữ liệu, login, refresh và logout phải có `Origin` trong allowlist, header `X-Client: web` và content type `application/json` khi có body. Từ chối Origin không hợp lệ trước khi thực hiện nghiệp vụ; CORS chỉ cho phép origin cụ thể. Request tự nhận `native` vẫn phải kiểm tra Origin nếu có; request dùng cookie luôn áp dụng kiểm tra CSRF của web. Native không gửi cookie, dùng JSON + token theo mục 4.4.
+
+## 10. Kế hoạch thực hiện
+
+Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầu phase sau khi phase trước còn task chưa tick.
+
+### Phase 0 — Khởi tạo (≈ 0,5 ngày)
+- [x] **0.1** Monorepo pnpm, TS strict, ESLint + Prettier, scripts gốc `dev`, `build`, `lint`, `typecheck`, `test`. *Nghiệm thu:* `pnpm lint && pnpm typecheck` pass. *Review:* PASS; lint/typecheck/test/build và smoke shared watcher đã kiểm chứng, chưa có test nghiệp vụ ở bước scaffold.
+- [ ] **0.2** `docker-compose.yml` (Postgres 16) + `.env.example`. *Nghiệm thu:* kết nối được DB.
+- [ ] **0.3** CI GitHub Actions: lint → typecheck → test (service postgres). *Nghiệm thu:* workflow xanh.
+
+### Phase 1 — Backend nền tảng (≈ 2 ngày)
+- [ ] **1.1** Fastify (`app.ts` tách `server.ts`), `config/env.ts` validate bằng zod, error-handler, `/health`, helmet, CORS theo mục 4.4. *Nghiệm thu:* test health = 200; preflight từ `capacitor://localhost` được chấp nhận.
+- [ ] **1.2** Prisma schema mục 8 (gồm `IdempotencyRecord`) + migration đầu. *Nghiệm thu:* `prisma migrate dev` sạch; unique key chống trùng được tạo trong DB.
+- [ ] **1.3** `packages/shared`: zod schemas + `money.ts` (parse "1.234.000" → `bigint`, format `1.234.000 ₫`, rút gọn `566k`, `1,2tr`). *Nghiệm thu:* ≥ 10 unit test gồm âm, 0, số lớn.
+- [ ] **1.4** Plugin auth: đọc access token từ cookie **hoặc** header Bearer; `POST /auth/google` (verify ID token, upsert user, seed lần đầu, tạo Session); `refresh` xoay vòng nguyên tử; `logout`; `dev-login` chỉ ở dev/test; `GET /me`, sessions; CSRF theo mục 9.1. Rate-limit 10 req/phút cho `/auth/*`. *Nghiệm thu:* test với verifier Google được mock: user mới được seed đúng; hai refresh đồng thời chỉ một request thành công; refresh cũ bị từ chối; access token của session đã thu hồi bị từ chối ngay; Origin sai bị chặn kể cả khi gửi `X-Client: native`; luồng web (cookie) và native (JSON + Bearer) đều chạy; `dev-login` trả 404 khi `NODE_ENV=production`.
+
+### Phase 2 — Backend nghiệp vụ (≈ 2,5 ngày)
+- [ ] **2.1** Wallets CRUD + số dư bằng SQL + total; xoá mềm theo mục 8.1 và quy tắc số dư mục 8.3. *Nghiệm thu:* số dư đúng sau chuỗi thu/chi/chuyển, kể cả số dư âm; ví đã ẩn không còn trong danh sách/bộ chọn và không tính vào total; lịch sử liên quan vẫn còn; DELETE lặp lại trả 204; sửa initialBalance sau khi có giao dịch làm balance/total đổi đúng chênh lệch, không thay đổi giao dịch hoặc tổng Thu/Chi.
+- [ ] **2.2** Categories CRUD + ẩn + sắp xếp. *Nghiệm thu:* DELETE danh mục đã có giao dịch trả 204 và gắn `archivedAt`; danh mục không còn trong danh sách/bộ chọn, lịch sử và tổng Thu/Chi giữ nguyên; từ chối ID người khác cả khi sắp xếp.
+- [ ] **2.3** Transactions CRUD, bộ lọc, phân trang cursor, xoá mềm; kiểm tra tham chiếu theo mục 8.1 và chống trùng theo mục 8.2. *Nghiệm thu:* ID giao dịch/ví/danh mục của user khác trả 404 cả khi tạo/sửa; danh mục sai loại hoặc tham chiếu mới đã ẩn trả 422; khoản chi vượt số dư vẫn thành công và số dư âm đúng; amount bằng 0 hoặc âm bị từ chối; hai request tạo đồng thời cùng khóa chỉ sinh một giao dịch; retry trả kết quả cũ, đổi payload cùng khóa trả 409.
+- [ ] **2.4** Transfers trong `prisma.$transaction`, kiểm tra quyền sở hữu hai ví và chống trùng. *Nghiệm thu:* cùng ví → 422; ví người khác → 404; ví đã ẩn → 422; chuyển vượt số dư hoặc từ ví đã âm vẫn thành công, số dư hai ví đúng và total không đổi; amount bằng 0 hoặc âm bị từ chối; hai request đồng thời cùng khóa chỉ chuyển một lần; huỷ chuyển tiền khôi phục đúng số dư.
+- [ ] **2.5** `GET /stats/calendar`, `GET /stats/overview`. *Nghiệm thu:* giao dịch ngày cuối tháng không lẫn sang tháng sau.
+- [ ] **2.6** `GET /reports/by-category`, `GET /reports/monthly`. *Nghiệm thu:* tổng biểu đồ tròn = tổng tháng của `/stats/calendar`.
+
+### Phase 3 — Frontend nền tảng & responsive shell (≈ 2 ngày)
+- [ ] **3.1** Vite + React + TanStack Router/Query + Tailwind v4 + `shadcn init`; theme gradient + dark mode. *Nghiệm thu:* build chạy, theme áp dụng.
+- [ ] **3.2** `AppShell` responsive: BottomNav (< md) / NavRail (md–lg) / Sidebar (≥ xl); `ResponsiveSheet` (Drawer ↔ Dialog); safe-area. *Nghiệm thu:* screenshot Playwright ở 390, 820, 1440px đều đúng bố cục mục 4.2.
+- [ ] **3.3** Lớp `platform/` với adapter web (mục 4.3). *Nghiệm thu:* không file nào ngoài `platform/` gọi `localStorage`, `window.google` hay tạo `<a download>` (kiểm bằng lint rule `no-restricted-globals`/`no-restricted-imports`).
+- [ ] **3.4** `apiClient`: URL từ `VITE_API_URL`, web dùng `credentials: 'include'`, gửi `X-Client`, tự refresh khi 401 rồi retry một lần, map lỗi → toast; phối hợp refresh theo mục 9.1 và giữ `Idempotency-Key` khi retry thao tác tạo. *Nghiệm thu:* nhiều request 401 chỉ phát một refresh trong cùng client; kiểm tra hai tab hết hạn đồng thời; không retry vô hạn khi session bị thu hồi; khóa chống trùng giữ nguyên qua retry.
+- [ ] **3.5** Trang Login (nút Google qua `platform.googleSignIn()`), route guard, màn "Welcome back". *Nghiệm thu:* chưa đăng nhập vào `/` → `/login`; E2E dùng `dev-login`.
+
+### Phase 4 — Tính năng (≈ 3,5 ngày)
+- [ ] **4.1** `CalendarMonth` + `MonthTotalsBar`. *Nghiệm thu:* đổi tháng giữ data cũ khi tải; vuốt trái/phải đổi tháng trên màn cảm ứng.
+- [ ] **4.2** `DayTransactions`: dưới lịch (điện thoại), cột phải (tablet/máy tính); chạm để sửa, xoá có xác nhận. *Nghiệm thu:* lịch và tổng cập nhật ngay.
+- [ ] **4.3** `TransactionForm` trong `ResponsiveSheet`: tab Chi/Thu, `AmountInput`, `CategoryGrid`, ngày, ví, ghi chú; phím tắt `N`/`Esc` trên máy tính. *Nghiệm thu:* lưu xong invalidate transactions, stats, wallets, reports.
+- [ ] **4.4** Quản lý danh mục (thêm/sửa tên-icon-màu, ẩn, kéo thả bằng `@dnd-kit` — hỗ trợ cả chuột và cảm ứng). *Nghiệm thu:* thứ tự giữ sau reload.
+- [ ] **4.5** Trang Ví: tổng + danh sách; thêm/sửa/ẩn ví, cho sửa số dư ban đầu kể cả khi đã có giao dịch. Trên máy tính hiện dạng lưới thẻ. *Nghiệm thu:* số liệu khớp API, hiển thị được số dư âm; ẩn ví hoặc sửa initialBalance cập nhật ngay danh sách ví, total và số dư trong panel tổng quan.
+- [ ] **4.6** `TransferForm`. *Nghiệm thu:* số dư hai ví cập nhật ngay.
+- [ ] **4.7** Trang Báo cáo: bộ lọc, `ReportChart` (tròn/cột, hai biểu đồ cạnh nhau ở ≥ xl), trạng thái trống. *Nghiệm thu:* chọn "cả năm" hoạt động.
+- [ ] **4.8** Panel tổng quan máy tính từ `/stats/overview`. *Nghiệm thu:* chỉ hiện ở ≥ xl.
+
+### Phase 5 — Hoàn thiện & phát hành v1.0 (≈ 1,5 ngày)
+- [ ] **5.1** PWA (manifest, icon maskable, offline shell, splash). *Nghiệm thu:* cài được trên Android Chrome và iOS Safari.
+- [ ] **5.2** Playwright E2E ở 3 viewport: đăng nhập → thêm chi → thấy trên lịch → chuyển ví → báo cáo. *Nghiệm thu:* xanh trong CI.
+- [ ] **5.3** Bảo mật & truy cập: cookie Secure ở prod, không log token, kiểm tra tương phản và điều hướng bàn phím. *Nghiệm thu:* Lighthouse Accessibility ≥ 90.
+- [ ] **5.4** Chuẩn bị cho serverless: tách `app.ts` thành entrypoint Vercel cho Fastify; Prisma dùng Neon pooled connection + `@prisma/adapter-neon`; cấu hình migration chỉ trong pipeline API theo mục 12.4. *Nghiệm thu:* `vercel dev` chạy API local được; kiểm tra cấu hình bảo đảm web build không migrate và preview không nhận credentials production.
+- [ ] **5.5** Deploy theo mục 12 (Neon Free + 2 project Vercel Hobby + rewrite `/api` theo môi trường), cấu hình Google OAuth origin cho domain `*.vercel.app`, viết `README.md` và `docs/DEPLOY.md`. *Nghiệm thu:* URL production đăng nhập Google và thêm giao dịch được; preview dùng đúng API/DB riêng; pipeline migrate sai môi trường bị chặn; không có phương thức thanh toán nào gắn với Vercel hay Neon.
+- [ ] **5.6** Sao lưu miễn phí: GitHub Actions chạy `pg_dump` hằng tuần, mã hoá bằng `age` rồi lưu thành artifact (giữ 90 ngày). *Nghiệm thu:* có bản backup đầu tiên và đã thử restore vào DB local.
+
+### Phase 6 — v1.1
+- [ ] **6.1** Export CSV qua `platform.saveFile`.
+- [ ] **6.2** Tìm kiếm giao dịch theo ghi chú.
+
+### Phase 7 — v1.2: App iOS/Android
+- [ ] **7.1** Thêm Capacitor 8 vào `apps/web`, adapter `platform/native` (secure storage, Google Sign-In, Filesystem/Share, Haptics). *Nghiệm thu:* chạy được trên Android emulator và iOS simulator, đăng nhập Google native.
+- [ ] **7.2** Sign in with Apple (`POST /auth/apple`). *Nghiệm thu:* đăng nhập được trên thiết bị iOS.
+- [ ] **7.3** Khoá app bằng sinh trắc học (chỉ native).
+- [ ] **7.4** Icon, splash, cấu hình build và hướng dẫn phát hành TestFlight / Google Play Internal Testing.
+
+### Phase 8 — v2
+- [ ] **8.1** Sổ chung: bảng `Ledger`, `Membership(role)`, chuyển `ownerId` → `ledgerId`, mời thành viên.
+- [ ] **8.2** Đa tiền tệ: thêm giá trị enum `Currency`, chuyển ví khác tiền tệ (`amountFrom`/`amountTo`).
+
+**Ước lượng v1.0 (Phase 0–5): khoảng 12 ngày làm việc của một dev.** Phase 7 khoảng 3–4 ngày.
+
+## 11. Câu hỏi mở
+
+(Chưa có. Ba câu hỏi về số dư đã được chủ dự án chốt và ghi tại mục 2, mục 8.3.)
+
+## 12. Môi trường và triển khai miễn phí
+
+### 12.1 Môi trường
+
+| Môi trường | Khi nào | Web | API | DB |
+|---|---|---|---|---|
+| `local` | **Hiện tại** — toàn bộ Phase 0–5.3 | Vite `:5173` | Fastify `:3001` | Postgres 16 trong Docker |
+| `preview` | Mỗi PR (sau khi có 5.5, trong hạn mức miễn phí) | Vercel preview URL | API preview cùng PR/commit | Neon branch riêng `pr-<số-PR>` |
+| `production` | Từ task 5.5 | `<tên>.vercel.app` | `<tên>-api.vercel.app` (truy cập qua rewrite `/api`) | Neon branch `main` |
+
+### 12.2 Lựa chọn và lý do (kiểm tra ngày 08/12/2026)
+
+**Nguyên tắc 0 đồng:** chỉ dùng gói miễn phí **không cần thẻ thanh toán**, và khi vượt hạn mức thì dịch vụ bị tạm dừng chứ không tính tiền. Không gắn thẻ vào bất kỳ tài khoản nào bên dưới.
+
+| Thành phần | Chọn | Hạn mức miễn phí chính | Khi vượt hạn mức |
+|---|---|---|---|
+| Web (SPA tĩnh) + API (Fastify) | **Vercel Hobby** | 1 triệu lần gọi function/tháng; function tối đa 300 giây | Tạm dừng đến chu kỳ sau, không tính tiền |
+| PostgreSQL | **Neon Free** | 1 GB lưu trữ/project, 100 CU-giờ/tháng, tự tắt sau 5 phút không dùng | Ghi dữ liệu bị chặn / compute tạm dừng, không tính tiền |
+| Đăng nhập | Google Identity Services | Miễn phí | — |
+| CI + backup | GitHub Actions | Miễn phí cho repo public; repo private có số phút miễn phí hằng tháng | Job dừng |
+
+Ràng buộc cần biết:
+- Vercel Hobby chỉ dành cho **mục đích cá nhân, phi thương mại**. App sổ chi tiêu cá nhân phù hợp; nếu sau này kinh doanh thì phải lên gói Pro.
+- Neon tự tắt compute khi không dùng, nên request đầu tiên sau khi nghỉ chậm hơn một chút (thường dưới 1 giây). Chọn region **Singapore** cho cả Neon và Vercel Function để giảm độ trễ từ Việt Nam.
+- Ước tính tải của app cá nhân (vài trăm request/ngày, dữ liệu vài MB/năm) thấp hơn hạn mức nhiều lần.
+
+Phương án dự phòng (khi Vercel không phù hợp): API trên **Render Free** (web service ngủ sau 15 phút, khởi động lại khoảng 1 phút; có thể bị yêu cầu thẻ để xác minh) + web tĩnh trên **Cloudflare Pages Free** + vẫn dùng Neon.
+
+Không dùng:
+| Dịch vụ | Lý do loại |
+|---|---|
+| Railway | Gói Free chỉ có $1 credit/tháng, không đủ chạy API cả tháng |
+| Fly.io | Không còn gói miễn phí lâu dài |
+| Koyeb | Cần thẻ thanh toán, chưa có giới hạn chi tiêu |
+| Google Cloud Run, AWS | Cần thẻ; đặt ngân sách không tự chặn chi phí |
+| Supabase Free (làm DB) | Project bị tạm dừng sau 1 tuần ít hoạt động, phải bật lại thủ công |
+| Render Postgres Free | Có thời hạn sử dụng, hết hạn phải tạo lại |
+
+### 12.3 Cấu hình triển khai
+- Repo GitHub → **2 project Vercel** cùng repo: `web` (Root Directory `apps/web`) và `api` (Root Directory `apps/api`, Fastify zero-config).
+- Web production rewrite `/api/:path*` → `https://<tên>-api.vercel.app/api/:path*`; web preview rewrite tới API preview cùng PR/commit, không dùng đích production cố định. Thêm fallback SPA `/(.*)` → `/index.html` sau route API. Nhờ rewrite, trình duyệt thấy API **cùng origin** với web, nên cookie `SameSite=Lax` hoạt động (hai subdomain `*.vercel.app` khác nhau bị coi là khác site). Cookie dùng host-only, không đặt `Domain` của API để cookie qua rewrite thuộc đúng host web.
+- Biến môi trường production đặt trong Vercel dashboard: `DATABASE_URL` (Neon pooled), `DIRECT_URL` (Neon direct, cho migrate), `JWT_SECRET`, `GOOGLE_CLIENT_IDS`, `WEB_ORIGIN`, `NODE_ENV=production`.
+- Google Cloud Console: OAuth client loại Web, thêm `http://localhost:5173` và `https://<tên>.vercel.app` vào Authorized JavaScript origins. Màn hình đồng ý để ở chế độ Testing và thêm email của bạn làm test user (không cần xác minh app).
+- API serverless không giữ trạng thái trong bộ nhớ: rate-limit trong bộ nhớ chỉ có tác dụng theo từng instance, chấp nhận được với app cá nhân.
+
+### 12.4 Migration và cô lập môi trường
+
+- Chỉ pipeline API được chạy `prisma migrate deploy`; build web chỉ build frontend, không có DB credentials hay lệnh migration. Migration chạy trước bước phát hành API; thất bại thì dừng phát hành. Tuần tự hoá các lần phát hành production.
+- Production dùng Neon branch `main` với secrets chỉ cấp cho môi trường production. Preview dùng DB credentials riêng cho branch `pr-<số-PR>`; pipeline kiểm tra đúng nhánh/môi trường trước migration. Không đưa production secrets vào PR hoặc preview.
+- Mỗi PR có DB preview riêng, dữ liệu mẫu riêng và API/web trỏ đúng nhau. Khi đóng PR thì dọn tài nguyên preview. Nếu hạn mức miễn phí không đủ, bỏ preview cho PR đó và kiểm tra local; không dùng chung DB production, không tự nâng gói.
+- Schema thay đổi phải tương thích với bản API đang phục vụ trong lúc phát hành; rollback mã ứng dụng không tự rollback schema DB. Ghi hướng xử lý migration lỗi trong `docs/DEPLOY.md` ở task 5.5.

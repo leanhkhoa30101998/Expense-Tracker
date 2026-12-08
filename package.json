@@ -16,7 +16,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,yaml,yml,css,html}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,yaml,yml,css,html}\"",
     "typecheck": "pnpm --filter @expense-tracker/shared build && tsc --noEmit -p tsconfig.json && pnpm -r typecheck",
-    "test": "pnpm --filter @expense-tracker/shared build && vitest run --passWithNoTests",
+    "test": "pnpm --filter @expense-tracker/shared build && vitest run",
     "test:watch": "pnpm --filter @expense-tracker/shared build && vitest",
     "prepare": "husky"
   },

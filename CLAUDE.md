@@ -19,6 +19,14 @@ It is not on PATH; run it as /Users/mav/.local/bin/postman.
 
 Khi task mơ hồ hoặc mâu thuẫn với `PROJECT.md`: dừng, ghi câu hỏi vào `PROJECT.md` mục 11, rồi chuyển sang task khác không phụ thuộc. Không tự đoán quy tắc nghiệp vụ. Không làm tính năng của bản sau (sổ chung, đa tiền tệ, import CSV) trong v1.
 
+**Vòng lặp hai agent do chủ dự án yêu cầu:** agent triển khai chỉ làm một task mỗi lần;
+agent reviewer (`/root`) đọc diff và bằng chứng kiểm chứng, gửi feedback để agent triển khai sửa
+đến khi review PASS. Chỉ sau PASS mới tick, commit, tích hợp và chuyển sang task tiếp theo;
+tự tiếp tục theo quy trình này đến khi hoàn thành web/PWA v1.0 (Phase 0–5). Khi cần CI thật để
+nghiệm thu, có thể commit/push draft sau review cấu hình nhưng chỉ tick sau khi CI đạt và reviewer
+xác nhận. Tôn trọng quyền sandbox, yêu cầu credentials thực tế và mốc cloud task 5.5; không
+tuyên bố đạt cho kiểm tra không chạy được hoặc chưa có bằng chứng.
+
 ## 2. Lệnh thường dùng
 
 ```bash
@@ -134,3 +142,4 @@ pnpm --filter web test:e2e           # Playwright
 | 2026-12-08 | Review | Cho phép số dư âm khi chi/chuyển tiền, số tiền giao dịch/chuyển tiền vẫn > 0 | Chủ dự án chốt |
 | 2026-12-08 | Review | Cho sửa số dư ban đầu sau khi phát sinh giao dịch, không tự tạo giao dịch cân đối | Chủ dự án chốt |
 | 2026-12-08 | 0.2 | Máy chưa có Docker: kiểm chứng DB bằng PostgreSQL 16 local trong cluster tạm riêng, vẫn cung cấp Compose làm luồng mặc định | Giữ stack, không thay đổi dịch vụ/DB có sẵn; không tuyên bố đã test Docker runtime |
+| 2026-12-08 | 1.1 | Fastify 5 + fastify-type-provider-zod 7 + Zod >=4.2; API local đọc .env root qua Node22 env-file | Theo stack đã chốt và compatibility của provider; không thêm thư viện nạp env |

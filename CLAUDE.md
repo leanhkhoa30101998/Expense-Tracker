@@ -1,0 +1,135 @@
+# CLAUDE.md — Quy tắc làm việc cho AI agent (Codex / Claude Code)
+
+File này quy định **cách làm**. Phạm vi, kiến trúc, dữ liệu, API và danh sách task nằm trong `PROJECT.md`. Codex đọc `AGENTS.md`, nên giữ `AGENTS.md` là symlink tới file này (`ln -s CLAUDE.md AGENTS.md`).
+
+<!-- postman-cli:installation:start -->
+Postman CLI is installed on this device, and can be used for API Engineering work.
+It is not on PATH; run it as /Users/mav/.local/bin/postman.
+<!-- postman-cli:installation:end -->
+
+## 1. Quy trình cho mỗi task
+
+1. Đọc `PROJECT.md` (mục 2 quyết định, 4 đa nền tảng, 8 dữ liệu, 9 API) và chọn **task chưa tick đầu tiên** trong mục 10. Chỉ làm một task mỗi lần.
+2. Tạo branch `feat/<số-task>-<mô-tả-ngắn>`, ví dụ `feat/2.4-transfers`.
+3. Viết test trước hoặc cùng lúc với code (xem mục 4).
+4. Implement trong đúng thư mục theo `PROJECT.md` mục 7. Không tạo cấu trúc mới khi chưa cập nhật mục 7.
+5. Chạy toàn bộ kiểm tra ở mục 3; tất cả phải pass.
+6. Tick `[x]` task trong `PROJECT.md`. Nếu phát sinh quyết định thiết kế, thêm một dòng vào mục **Nhật ký quyết định** cuối file này.
+7. Commit theo Conventional Commits và tóm tắt trong PR: đã làm gì, cách kiểm tra, điểm cần người review chú ý.
+
+Khi task mơ hồ hoặc mâu thuẫn với `PROJECT.md`: dừng, ghi câu hỏi vào `PROJECT.md` mục 11, rồi chuyển sang task khác không phụ thuộc. Không tự đoán quy tắc nghiệp vụ. Không làm tính năng của bản sau (sổ chung, đa tiền tệ, import CSV) trong v1.
+
+## 2. Lệnh thường dùng
+
+```bash
+pnpm install
+docker compose up -d                 # Postgres
+pnpm --filter api prisma migrate dev # migration
+pnpm --filter api db:seed            # dữ liệu mẫu cho user dev
+pnpm dev                             # chạy api (:3001) + web (:5173)
+# Đăng nhập local không cần Google: POST /api/v1/auth/dev-login (chỉ dev/test),
+# hoặc đặt GOOGLE_CLIENT_ID_WEB trong .env để thử nút Google thật.
+pnpm lint && pnpm typecheck && pnpm test
+pnpm --filter web test:e2e           # Playwright
+```
+
+## 3. Definition of Done
+
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` đều pass; không có `// @ts-ignore`, `any` không lý do, hoặc `eslint-disable` không kèm giải thích.
+- Có test cho logic mới; mọi endpoint mới có test thành công, test validation lỗi, và test **cô lập người dùng** (user khác nhận 404).
+- Thay đổi schema DB đi kèm migration Prisma được commit; không sửa migration đã merge.
+- UI mới kiểm tra ở **ba viewport** 390×844 (điện thoại), 820×1180 (tablet), 1440×900 (máy tính), đúng bố cục `PROJECT.md` mục 4.2, và có trạng thái loading, rỗng, lỗi.
+- `PROJECT.md` được cập nhật (tick task, sửa API/schema nếu đã đổi).
+
+## 4. Kiểm thử
+
+- Backend: Vitest + `app.inject()` của Fastify trên DB Postgres test thật (không mock Prisma cho test tích hợp). Mỗi file test tự dọn dữ liệu (truncate trong `beforeEach`).
+- Xác minh Google ID token đi qua interface `GoogleVerifier` trong `lib/google-verify.ts`; test inject bản giả, không gọi Google thật. Test và E2E đăng nhập bằng `/auth/dev-login`.
+- Shared: unit test thuần cho `money.ts`, schema zod, hàm ngày.
+- Frontend: Vitest + Testing Library cho component có logic (AmountInput, CalendarMonth, apiClient). E2E chỉ cho luồng chính (task 5.2).
+- Test đặt cạnh code: `wallets.service.ts` → `wallets.test.ts`.
+
+## 5. Quy ước code
+
+**Chung**
+- TypeScript strict, ESM, Node 22. Đặt tên file `kebab-case`, component `PascalCase.tsx`.
+- Schema zod viết **một lần** trong `packages/shared` và import ở cả API lẫn form. Không định nghĩa lại type thủ công.
+- Không thêm thư viện mới nếu stack trong `PROJECT.md` mục 6 đã có công cụ tương đương. Nếu thật sự cần, ghi lý do vào Nhật ký quyết định.
+
+**Tiền và ngày**
+- Tiền luôn là `bigint` ở backend, chuỗi số nguyên trong JSON, chỉ format ở UI qua `packages/shared/money.ts`. Cấm `Number`/`parseFloat` cho tiền và cấm cột `Float`. v1 chỉ chấp nhận `VND`.
+- Cho phép số dư ví âm; không chặn chi/chuyển tiền vì thiếu số dư. Số tiền giao dịch/chuyển tiền vẫn phải > 0. Tổng số dư chỉ cộng ví đang hoạt động, bao gồm số dư âm của các ví đó.
+- Cho sửa `initialBalance` của ví đang hoạt động kể cả khi đã có giao dịch: cập nhật số dư đúng chênh lệch, không tự tạo giao dịch cân đối và không thay đổi tổng Thu/Chi.
+- Ngày giao dịch là chuỗi `YYYY-MM-DD` (cột `@db.Date`). Không dùng `new Date()` để suy ra "hôm nay" ở backend; client gửi ngày theo múi giờ của người dùng.
+
+**Backend**
+- Mỗi module: `*.routes.ts` (khai báo route + schema), `*.service.ts` (nghiệp vụ), `*.repo.ts` (truy cập Prisma). Route không gọi Prisma trực tiếp.
+- Mọi truy vấn có `where: { ownerId }` lấy từ phiên, và chỉ đặt điều kiện này trong tầng repo (để v2 đổi sang `ledgerId` tại một chỗ). Không bao giờ nhận `ownerId` từ body/query.
+- Mỗi người dùng có ví/danh mục riêng. Khi tạo/sửa giao dịch hoặc chuyển tiền, repo kiểm tra cả các ID tham chiếu thuộc cùng `ownerId`, trạng thái ẩn và loại danh mục theo `PROJECT.md` mục 8.1. ID của người khác luôn trả 404, kể cả trong body hoặc danh sách sắp xếp.
+- `DELETE` ví/danh mục chỉ gắn `archivedAt`, kể cả khi đã có giao dịch; loại khỏi danh sách đang hoạt động/bộ chọn. Không xoá dây chuyền lịch sử hoặc loại giao dịch cũ khỏi báo cáo chỉ vì ví/danh mục bị ẩn.
+- `POST /transactions` và `POST /transfers` dùng `Idempotency-Key`, lưu kết quả cùng transaction nghiệp vụ theo `PROJECT.md` mục 8.2; kiểm tra cả retry và hai request đồng thời.
+- Plugin auth chấp nhận access token từ cookie **hoặc** header `Authorization: Bearer`. Không viết logic chỉ chạy được với cookie.
+- Thao tác ghi nhiều bảng (chuyển ví, import) đặt trong `prisma.$transaction`.
+- Ném lỗi qua lớp `AppError(code, status, message, details?)`; error-handler chuyển thành định dạng lỗi chuẩn ở `PROJECT.md` mục 9.
+- Tổng hợp số liệu (số dư, lịch, báo cáo) tính bằng SQL `GROUP BY`/`SUM`, không kéo toàn bộ giao dịch về Node để cộng.
+- **Code API phải chạy được trên serverless (Vercel Function):** không ghi file lên đĩa, không dùng `setInterval`/job nền trong process, không giữ trạng thái giữa các request trong bộ nhớ, PrismaClient tạo một lần ở cấp module. `server.ts` (gọi `listen`) chỉ dùng cho local.
+
+**Frontend**
+- Gọi API chỉ qua hook trong `features/<name>/api.ts` (TanStack Query). Query key dạng `['transactions', {from, to}]`; sau mutation invalidate đúng các key bị ảnh hưởng (transactions, stats, wallets, reports).
+- `apiClient` chỉ chạy một refresh tại một thời điểm và phối hợp giữa các tab qua `platform/`; mỗi request chỉ retry một lần. Giữ nguyên `Idempotency-Key` khi retry cùng thao tác tạo.
+- Component shadcn trong `components/ui/` thêm bằng `npx shadcn@latest add <name>`; tuỳ biến bằng wrapper thay vì sửa file gốc khi có thể.
+- Chuỗi hiển thị tiếng Việt, gom vào `src/lib/i18n/vi.ts` để sau này đa ngôn ngữ.
+
+**Responsive và sẵn sàng đóng gói app**
+- Thiết kế từ 390px lên, dùng breakpoint Tailwind `md`/`lg`/`xl` theo bảng `PROJECT.md` mục 4.2. Không viết component riêng cho từng thiết bị khi một component responsive làm được.
+- Popup/form luôn dùng `ResponsiveSheet`, điều hướng luôn qua `AppShell`. Không dùng `Dialog` hay `Drawer` trực tiếp trong tính năng.
+- Không có tương tác chỉ dùng hover; vùng chạm ≥ 44px; input tiền `inputMode="numeric"`; dùng `env(safe-area-inset-*)` cho phần tử dính đáy/đỉnh.
+- **Mọi API trình duyệt hoặc native đi qua `src/platform/`** (lưu trữ, đăng nhập Google, lưu file, haptics). Tính năng không gọi trực tiếp `localStorage`, `sessionStorage`, `window.google`, `navigator.*` hay tạo `<a download>`; ESLint chặn các truy cập này ngoài `platform/`.
+- URL API lấy từ `VITE_API_URL`, không dùng đường dẫn tương đối `/api`.
+- Router dùng đường dẫn chuẩn (không cần hash); mọi màn hình phải mở được trực tiếp bằng URL và khi reload.
+
+## 6. Bảo mật
+
+- Không commit `.env`, secret, token. Mọi biến môi trường mới phải thêm vào `.env.example` và `config/env.ts`.
+- Chỉ đăng nhập bằng Google. Server luôn xác minh ID token (chữ ký, `aud` thuộc danh sách client ID, `iss`, `exp`, `email_verified`); không tin thông tin user gửi từ client.
+- Refresh token chỉ lưu hash; cookie `httpOnly`, `SameSite=Lax`, `Secure` ở production. Trên app native, token lưu bằng secure storage qua `platform/`, không lưu `localStorage`.
+- Xoay refresh token nguyên tử; access JWT chứa ID session và mỗi request được bảo vệ phải kiểm tra session còn hiệu lực trong DB để thu hồi thiết bị có hiệu lực ngay. Chống CSRF và xử lý cookie/Bearer theo `PROJECT.md` mục 9.1; `X-Client` chỉ chọn cách truyền token.
+- `/auth/dev-login` phải trả 404 khi `NODE_ENV=production` và có test cho điều này.
+- Không log body request của `/auth/*`, ID token, access/refresh token.
+
+## 7. Git
+
+- Conventional Commits: `feat(api): add transfers endpoint`, `fix(web): calendar week starts on Monday`, `test(api): ...`, `chore: ...`.
+- Một PR = một task trong `PROJECT.md`. Không gộp refactor lớn vào PR tính năng.
+- Không force-push lên `main`; không sửa lịch sử đã push.
+
+## 8. Những điều không làm
+
+- Không thay đổi stack, cấu trúc thư mục hay quy tắc nghiệp vụ mà không cập nhật `PROJECT.md`.
+- Không tắt test, giảm coverage, hoặc đánh dấu task xong khi kiểm tra còn đỏ.
+- Không xoá cứng dữ liệu người dùng (giao dịch, ví, danh mục) — dùng `deletedAt`/`archivedAt`.
+- Không gọi API bên ngoài (tỷ giá, v.v.) khi chưa có task tương ứng.
+- Không thêm dịch vụ hạ tầng nào ngoài `PROJECT.md` mục 12 (Vercel Hobby, Neon Free, GitHub Actions), không dùng tính năng trả phí của chúng, và không đưa ra bước nào yêu cầu nhập thẻ thanh toán. Mục tiêu triển khai là 0 đồng.
+- Trước task 5.5, mọi thứ chỉ chạy local; không deploy và không tạo tài nguyên cloud.
+- Web build không chạy migration. Chỉ pipeline API migrate đúng DB theo môi trường; preview không được nhận credentials hoặc gọi API production. Mỗi PR dùng DB preview riêng nếu còn hạn mức miễn phí, nếu không thì kiểm tra local theo `PROJECT.md` mục 12.4.
+
+## Nhật ký quyết định
+
+| Ngày | Task | Quyết định | Lý do |
+|---|---|---|---|
+| 2026-12-08 | — | PostgreSQL + Prisma thay vì MongoDB | Dữ liệu quan hệ, cần tổng hợp theo ngày/tháng/danh mục |
+| 2026-12-08 | — | Không lưu cột số dư ví, tính bằng SQL | Tránh lệch số liệu; tối ưu sau nếu chậm |
+| 2026-12-08 | — | Khởi tạo UI bằng shadcn CLI, tham khảo `satnaing/shadcn-admin` | Ít code thừa, giữ layout responsive riêng |
+| 2026-12-08 | — | v1 chỉ đăng nhập Google, chỉ VND; sổ chung và đa tiền tệ để v2; bỏ import CSV PayPay | Chủ dự án chốt |
+| 2026-12-08 | — | Đăng nhập bằng Google ID token (`POST /auth/google`) thay vì redirect OAuth | Cùng một luồng cho web và app Capacitor |
+| 2026-12-08 | — | Đóng gói app bằng Capacitor, không dùng React Native | Tái sử dụng toàn bộ UI web |
+| 2026-12-08 | — | Deploy miễn phí: Vercel Hobby (web + API) + Neon Free, không gắn thẻ | Không phát sinh chi phí; vượt hạn mức thì tạm dừng chứ không tính tiền |
+| 2026-12-08 | — | Web gọi API qua rewrite `/api` cùng domain | Cookie hoạt động vì `*.vercel.app` khác subdomain bị coi là khác site |
+| 2026-12-08 | Review | DELETE ví/danh mục gắn `archivedAt`, ẩn khỏi danh sách/bộ chọn; giữ lịch sử liên quan | Chủ dự án chốt xoá tạm, không xoá cứng |
+| 2026-12-08 | Review | Kiểm tra cùng `ownerId` cho cả bản ghi và mọi ID tham chiếu | Mỗi người có dữ liệu ví/danh mục riêng |
+| 2026-12-08 | Review | Thao tác tạo giao dịch/chuyển tiền có `Idempotency-Key` và kết quả lưu trong cùng DB transaction | Chủ dự án đồng ý chống ghi trùng khi retry |
+| 2026-12-08 | Review | Refresh nguyên tử, client phối hợp refresh; kiểm tra session và CSRF theo mục 9.1 | Chủ dự án đồng ý bổ sung xử lý phiên đồng thời và thu hồi |
+| 2026-12-08 | Review | Chỉ pipeline API migrate; preview có API/DB riêng và không nhận production secrets | Chủ dự án đồng ý cô lập migration theo môi trường |
+| 2026-12-08 | Review | Ví đã ẩn không tính vào tổng số dư; lịch sử và báo cáo Thu/Chi vẫn giữ giao dịch chưa bị xoá | Chủ dự án chốt |
+| 2026-12-08 | Review | Cho phép số dư âm khi chi/chuyển tiền, số tiền giao dịch/chuyển tiền vẫn > 0 | Chủ dự án chốt |
+| 2026-12-08 | Review | Cho sửa số dư ban đầu sau khi phát sinh giao dịch, không tự tạo giao dịch cân đối | Chủ dự án chốt |

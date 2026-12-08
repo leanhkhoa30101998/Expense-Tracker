@@ -62,3 +62,11 @@ Ghi lại đường dẫn `$task_pg_dir` để có thể dừng đúng cluster:
 
 Cluster trong `/private/tmp` dùng cho phát triển/kiểm chứng, có thể bị hệ điều hành dọn;
 không lưu dữ liệu cần giữ lâu dài ở đó. Không chạy Docker và fallback trên cùng port.
+
+## CI
+
+GitHub Actions chạy khi push, mở/cập nhật PR hoặc chạy thủ công. Job dùng Node.js 22,
+pnpm theo `packageManager` và PostgreSQL 16 service riêng với database `expense_tracker_test`.
+Credentials trong workflow là giá trị giả dành riêng cho container CI tạm; không đọc `.env`
+hoặc secrets local/production. Sau khi kiểm tra kết nối DB, job chạy lần lượt:
+lint/format → typecheck → test → build. Workflow không deploy và không chạy migration production.

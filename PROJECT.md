@@ -124,6 +124,7 @@ Tính năng chỉ gọi các interface này, không gọi thẳng `window`, `loc
 
 ```
 expense-tracker/
+├─ .github/workflows/ci.yml
 ├─ CLAUDE.md / AGENTS.md (symlink) / PROJECT.md / README.md
 ├─ docker-compose.yml, package.json, pnpm-workspace.yaml, .env.example
 ├─ packages/shared/src/

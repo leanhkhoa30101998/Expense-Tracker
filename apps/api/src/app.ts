@@ -26,6 +26,9 @@ import { createMeService } from './modules/me/me.service.js';
 import { createWalletsRepo } from './modules/wallets/wallets.repo.js';
 import { walletsRoutes } from './modules/wallets/wallets.routes.js';
 import { createWalletsService } from './modules/wallets/wallets.service.js';
+import { createTransactionsRepo } from './modules/transactions/transactions.repo.js';
+import { createTransactionsService } from './modules/transactions/transactions.service.js';
+import { transactionsRoutes } from './modules/transactions/transactions.routes.js';
 import { registerAuth } from './plugins/auth.js';
 import { registerErrorHandler } from './plugins/error-handler.js';
 import { getPrismaClient, type Database } from './plugins/prisma.js';
@@ -119,6 +122,11 @@ export function buildApp(options: AppOptions = {}) {
     prefix: '/api/v1/categories',
     hooks,
     service: createCategoriesService(createCategoriesRepo(prisma)),
+  });
+  typedApp.register(transactionsRoutes, {
+    prefix: '/api/v1/transactions',
+    hooks,
+    service: createTransactionsService(createTransactionsRepo(prisma)),
   });
   return typedApp;
 }

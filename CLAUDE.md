@@ -155,3 +155,4 @@ pnpm --filter web test:e2e           # Playwright
 | 2026-12-08 | 1.4 | Rate-limit `/auth/*` 10 request/phút theo IP, một bộ đếm chung cho mọi route auth, lưu trong bộ nhớ từng instance | Theo mục 12.3; chưa cấu hình trust proxy (task 5.4) |
 | 2026-12-08 | 1.4 | `JWT_SECRET` bắt buộc ở mọi môi trường; `GOOGLE_CLIENT_IDS` bắt buộc ở production, rỗng ở dev/test thì `/auth/google` luôn 401 | Không có secret mặc định có thể lọt ra production; dev dùng `dev-login` |
 | 2026-12-08 | 1.4 | User đã tồn tại giữ nguyên hồ sơ khi đăng nhập lại; tên Google được chuẩn hoá ≤ 100 ký tự, rỗng thì lấy phần trước `@` của email | Không ghi đè tên người dùng đã sửa qua `PATCH /me` |
+| 2026-12-08 | 2.3 | Advisory lock theo owner/operation/key trong DB transaction; hash payload theo thứ tự trường cố định, note vắng chuẩn hoá null | Tuần tự hoá retry đồng thời giữa các instance, lưu kết quả cùng giao dịch và replay trước kiểm tra tham chiếu |

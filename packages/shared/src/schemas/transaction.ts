@@ -6,6 +6,7 @@ import {
   dateOnlySchema,
   hasChanges,
   idSchema,
+  idempotencyKeySchema,
   noteSchema,
   pageLimitSchema,
   positiveAmountSchema,
@@ -58,3 +59,6 @@ export type Transaction = z.output<typeof transactionSchema>;
 export type CreateTransactionInput = z.output<typeof createTransactionSchema>;
 export type UpdateTransactionInput = z.output<typeof updateTransactionSchema>;
 export type TransactionQuery = z.output<typeof transactionQuerySchema>;
+export const transactionHeadersSchema = z.looseObject({ 'idempotency-key': idempotencyKeySchema });
+export const transactionCursorSchema = z.strictObject({ date: dateOnlySchema, id: idSchema });
+export type TransactionCursor = z.output<typeof transactionCursorSchema>;

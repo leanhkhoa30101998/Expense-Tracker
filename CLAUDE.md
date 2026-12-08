@@ -147,3 +147,4 @@ pnpm --filter web test:e2e           # Playwright
 | 2026-12-08 | 1.1 | Fastify 5 + fastify-type-provider-zod 7 + Zod >=4.2; API local đọc .env root qua Node22 env-file | Theo stack đã chốt và compatibility của provider; không thêm thư viện nạp env |
 | 2026-12-08 | 1.2 | Prisma 7 với @prisma/adapter-pg + pg cho PostgreSQL local; adapter Neon vẫn để task 5.4 | Prisma 7 yêu cầu driver adapter; Node22.12+ và TS5.9 phù hợp tài liệu chính thức |
 | 2026-12-08 | 1.2 | Composite foreign key ràng buộc owner/type và SQL CHECK cho amount > 0, hai ví khác nhau | Bảo vệ tính nhất quán dữ liệu ngay tại DB ngoài validation API |
+| 2026-12-08 | 1.3 | Amount/initialBalance giới hạn signed BIGINT; số dư/tổng trả về là chuỗi số nguyên không giới hạn; `parseVnd` chỉ nhận nhóm nghìn bằng dấu chấm | Khớp cột BigInt, tránh tràn khi cộng nhiều ví, tránh nhầm dấu phẩy thập phân |

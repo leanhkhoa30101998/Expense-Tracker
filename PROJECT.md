@@ -130,6 +130,7 @@ expense-tracker/
 ├─ packages/shared/src/
 │  ├─ schemas/          # zod: auth, wallet, category, transaction, transfer, stats, report
 │  ├─ money.ts          # parse/format VND bằng bigint
+│  ├─ dates.ts          # YYYY-MM-DD, leap year, month bounds, supplied-date → UTC
 │  └─ index.ts
 ├─ apps/api/
 │  ├─ prisma/schema.prisma, migrations/, seed.ts
@@ -327,6 +328,14 @@ Mọi route trừ `/health` và `/auth/*` yêu cầu đăng nhập và lọc the
 
 Lỗi thống nhất: `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "details": {...} } }` với HTTP status đúng.
 
+Contract dùng chung được khai báo tại `packages/shared/src/schemas/`:
+- Write payload là strict object, không nhận `ownerId`, `archivedAt`, `deletedAt` hoặc field nội bộ. POST ví mặc định `currency = VND`, `initialBalance = "0"`; PATCH chỉ giữ field được gửi, không áp dụng các default của POST và từ chối patch rỗng.
+- Tiền JSON là chuỗi số nguyên chuẩn: không dấu `+`, số 0 ở đầu, khoảng trắng, dấu phân nhóm/thập phân hoặc `-0`. Amount ghi DB phải > 0 và ≤ `9223372036854775807`; initialBalance trong signed BIGINT. Số dư/tổng hợp trả về có thể vượt giới hạn một cột BIGINT nên dùng schema chuỗi số nguyên không giới hạn 64 bit.
+- Ngày là `YYYY-MM-DD` thực, năm `0001`–`9999`; tháng lịch là `YYYY-MM`. Timestamp tạo/sửa/ẩn/xoá là ISO UTC (hoặc null cho flag chưa có). Bộ lọc `from`/`to` bao gồm hai đầu; phân trang mặc định 50, tối đa 100. Report query `year`/`month` từ HTTP được parse sang số, bỏ month là cả năm. `q` thuộc v1.1, chưa nhận ở schema v1.0.
+- Danh sách ví trả `{ wallets, total }`; giao dịch trả `{ transactions, nextCursor }`; chuyển tiền trả `{ transfers, nextCursor }`. Giao dịch chứa `wallet` và `category`, chuyển tiền chứa `fromWallet`/`toWallet` để giữ thông tin tham chiếu đã ẩn trong lịch sử; DTO không lộ ownerId, Google/Apple ID hoặc refresh token hash.
+- Shared schema kiểm tra hình dạng/kiểu/giới hạn; các quy tắc cùng ví, quyền sở hữu, danh mục sai loại và mục đã ẩn do service xử lý theo HTTP status đã chốt (cùng ví → 422, ID người khác → 404).
+- `parseVnd` nhận chữ số hoặc nhóm nghìn bằng dấu chấm, có thể kèm dấu âm và hậu tố ₫/đ/VND; không nhận dấu phẩy, số mũ hoặc nhóm sai. `formatVndShort` chỉ phục vụ hiển thị, làm tròn một chữ số thập phân bằng bigint (nửa đơn vị làm tròn ra xa 0), dùng k/tr/tỷ và nâng 1000k thành 1tr; không dùng kết quả rút gọn để lưu/tính tiền.
+
 ### 9.1 Phiên đăng nhập và request đồng thời
 
 - Access JWT chứa ID session. Mọi request được bảo vệ kiểm tra session còn hiệu lực trong DB; logout hoặc thu hồi thiết bị có hiệu lực với cả access token đã cấp, không chờ hết 15 phút.
@@ -347,7 +356,7 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 ### Phase 1 — Backend nền tảng (≈ 2 ngày)
 - [x] **1.1** Fastify (`app.ts` tách `server.ts`), `config/env.ts` validate bằng zod, error-handler, `/health`, helmet, CORS theo mục 4.4. *Nghiệm thu:* test health = 200; preflight từ `capacitor://localhost` được chấp nhận. *Review:* PASS; 31 tests, lint/typecheck/build đạt; HTTP health thật từ cả dev/start = 200 và xác minh đọc `.env` root.
 - [x] **1.2** Prisma schema mục 8 (gồm `IdempotencyRecord`) + migration đầu. *Nghiệm thu:* `prisma migrate dev` sạch; unique key chống trùng được tạo trong DB. *Review:* PASS; Prisma validate/generate và migration dev/test đạt; 54 tests gồm DB FK/CHECK/BigInt/DATE và safety guard; lint/typecheck/build/frozen install đạt.
-- [ ] **1.3** `packages/shared`: zod schemas + `money.ts` (parse "1.234.000" → `bigint`, format `1.234.000 ₫`, rút gọn `566k`, `1,2tr`). *Nghiệm thu:* ≥ 10 unit test gồm âm, 0, số lớn.
+- [x] **1.3** `packages/shared`: zod schemas + `money.ts` (parse "1.234.000" → `bigint`, format `1.234.000 ₫`, rút gọn `566k`, `1,2tr`). *Nghiệm thu:* ≥ 10 unit test gồm âm, 0, số lớn. *Review:* PASS; 97 unit test shared (money/dates/schemas) gồm âm, 0, biên BIGINT và tổng vượt BIGINT; lint/typecheck/test toàn repo (151 tests) đạt.
 - [ ] **1.4** Plugin auth: đọc access token từ cookie **hoặc** header Bearer; `POST /auth/google` (verify ID token, upsert user, seed lần đầu, tạo Session); `refresh` xoay vòng nguyên tử; `logout`; `dev-login` chỉ ở dev/test; `GET /me`, sessions; CSRF theo mục 9.1. Rate-limit 10 req/phút cho `/auth/*`. *Nghiệm thu:* test với verifier Google được mock: user mới được seed đúng; hai refresh đồng thời chỉ một request thành công; refresh cũ bị từ chối; access token của session đã thu hồi bị từ chối ngay; Origin sai bị chặn kể cả khi gửi `X-Client: native`; luồng web (cookie) và native (JSON + Bearer) đều chạy; `dev-login` trả 404 khi `NODE_ENV=production`.
 
 ### Phase 2 — Backend nghiệp vụ (≈ 2,5 ngày)

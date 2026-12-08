@@ -1,0 +1,60 @@
+import { z } from 'zod';
+
+import { categorySchema } from './category.js';
+import {
+  cursorSchema,
+  dateOnlySchema,
+  hasChanges,
+  idSchema,
+  noteSchema,
+  pageLimitSchema,
+  positiveAmountSchema,
+  timestampSchema,
+  txTypeSchema,
+  validDateRange,
+} from './common.js';
+import { walletReferenceSchema } from './wallet.js';
+
+const fields = {
+  walletId: idSchema,
+  categoryId: idSchema,
+  type: txTypeSchema,
+  amount: positiveAmountSchema,
+  occurredOn: dateOnlySchema,
+  note: noteSchema,
+};
+export const createTransactionSchema = z.strictObject(fields);
+export const updateTransactionSchema = z
+  .strictObject(fields)
+  .partial()
+  .refine(hasChanges, 'Cần ít nhất một thay đổi.');
+export const transactionQuerySchema = z
+  .strictObject({
+    from: dateOnlySchema.optional(),
+    to: dateOnlySchema.optional(),
+    walletId: idSchema.optional(),
+    categoryId: idSchema.optional(),
+    type: txTypeSchema.optional(),
+    cursor: cursorSchema.optional(),
+    limit: pageLimitSchema,
+  })
+  .refine(validDateRange, 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.');
+export const transactionSchema = z.strictObject({
+  ...fields,
+  id: idSchema,
+  note: z.string().max(500).nullable(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  deletedAt: timestampSchema.nullable(),
+  wallet: walletReferenceSchema,
+  category: categorySchema,
+});
+export const transactionsResponseSchema = z.strictObject({
+  transactions: z.array(transactionSchema),
+  nextCursor: cursorSchema.nullable(),
+});
+
+export type Transaction = z.output<typeof transactionSchema>;
+export type CreateTransactionInput = z.output<typeof createTransactionSchema>;
+export type UpdateTransactionInput = z.output<typeof updateTransactionSchema>;
+export type TransactionQuery = z.output<typeof transactionQuerySchema>;

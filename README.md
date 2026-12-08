@@ -12,13 +12,20 @@ pnpm test
 pnpm build
 ```
 
-Workspace gồm `apps/api`, `apps/web` và `packages/shared`. Hiện tại chỉ có khung TypeScript;
-Fastify được thêm ở task 1.1, React/Vite ở task 3.1. `pnpm dev` build shared trước rồi chạy
-bộ theo dõi thay đổi của shared cùng hai app, chưa mở HTTP server hoặc giao diện web trong
-task 0.1. Các lệnh lint/typecheck/test cũng build shared trước để chạy được từ checkout sạch.
+Workspace gồm `apps/api`, `apps/web` và `packages/shared`. API Fastify hiện có health endpoint
+`http://127.0.0.1:3001/api/v1/health`; web vẫn là placeholder TypeScript, chờ React/Vite ở task 3.1.
+`pnpm dev` build shared trước rồi chạy watcher của shared cùng hai app và khởi động API.
+API dev/start dùng Node.js đọc `.env` ở root; biến đã có trong môi trường được ưu tiên hơn file.
+Các lệnh lint/typecheck/test cũng build shared trước để chạy được từ checkout sạch.
 
-Chưa có logic ứng dụng nên `pnpm test` hiện cho phép chưa có test. Các test đặt cạnh mã
-nguồn theo quy tắc trong [CLAUDE.md](CLAUDE.md), và mọi test phát sinh vẫn phải pass.
+```sh
+pnpm dev
+# Sau khi pnpm build, có thể chỉ chạy API đã biên dịch:
+pnpm --filter api start
+```
+
+`pnpm test` chạy các test nền tảng API và cấu hình môi trường; lệnh thất bại nếu không tìm thấy test.
+Test đặt cạnh mã nguồn theo quy tắc trong [CLAUDE.md](CLAUDE.md).
 
 Husky dùng `pnpm exec lint-staged` trước mỗi commit; hook được kích hoạt bằng script
 `prepare` khi cài dependencies trong Git repository. Không tạo tài nguyên cloud trong giai đoạn local.

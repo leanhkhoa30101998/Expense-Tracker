@@ -32,7 +32,9 @@ tuyên bố đạt cho kiểm tra không chạy được hoặc chưa có bằng
 ```bash
 pnpm install
 docker compose up -d                 # Postgres
-pnpm --filter api prisma migrate dev # migration
+pnpm --filter api db:migrate         # migration DB dev, config đọc .env root
+pnpm --filter api db:migrate:test    # apply migration vào DB *_test riêng, có safety guard
+pnpm --filter api db:generate        # tạo Prisma Client (được root scripts gọi tự động)
 pnpm --filter api db:seed            # dữ liệu mẫu cho user dev
 pnpm dev                             # chạy api (:3001) + web (:5173)
 # Đăng nhập local không cần Google: POST /api/v1/auth/dev-login (chỉ dev/test),
@@ -143,3 +145,5 @@ pnpm --filter web test:e2e           # Playwright
 | 2026-12-08 | Review | Cho sửa số dư ban đầu sau khi phát sinh giao dịch, không tự tạo giao dịch cân đối | Chủ dự án chốt |
 | 2026-12-08 | 0.2 | Máy chưa có Docker: kiểm chứng DB bằng PostgreSQL 16 local trong cluster tạm riêng, vẫn cung cấp Compose làm luồng mặc định | Giữ stack, không thay đổi dịch vụ/DB có sẵn; không tuyên bố đã test Docker runtime |
 | 2026-12-08 | 1.1 | Fastify 5 + fastify-type-provider-zod 7 + Zod >=4.2; API local đọc .env root qua Node22 env-file | Theo stack đã chốt và compatibility của provider; không thêm thư viện nạp env |
+| 2026-12-08 | 1.2 | Prisma 7 với @prisma/adapter-pg + pg cho PostgreSQL local; adapter Neon vẫn để task 5.4 | Prisma 7 yêu cầu driver adapter; Node22.12+ và TS5.9 phù hợp tài liệu chính thức |
+| 2026-12-08 | 1.2 | Composite foreign key ràng buộc owner/type và SQL CHECK cho amount > 0, hai ví khác nhau | Bảo vệ tính nhất quán dữ liệu ngay tại DB ngoài validation API |

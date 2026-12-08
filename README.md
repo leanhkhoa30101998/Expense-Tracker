@@ -22,3 +22,43 @@ nguồn theo quy tắc trong [CLAUDE.md](CLAUDE.md), và mọi test phát sinh v
 
 Husky dùng `pnpm exec lint-staged` trước mỗi commit; hook được kích hoạt bằng script
 `prepare` khi cài dependencies trong Git repository. Không tạo tài nguyên cloud trong giai đoạn local.
+
+## PostgreSQL local
+
+Luồng mặc định dùng Docker Compose và PostgreSQL 16:
+
+```sh
+cp .env.example .env
+docker compose up -d --wait
+docker compose exec postgres psql -U expense_tracker -d expense_tracker -c 'SELECT 1 AS connected;'
+docker compose stop
+```
+
+DB chỉ mở trên `127.0.0.1`; dữ liệu nằm trong named volume `postgres_data` và được giữ khi
+dừng container. Mật khẩu trong `.env.example` chỉ là mẫu local. Khi đổi user/password/port/DB,
+cập nhật đồng thời `DATABASE_URL` và `DIRECT_URL` trong `.env`. Không dùng `docker compose down -v`
+nếu cần giữ dữ liệu.
+
+Nếu máy chưa cài Docker nhưng đã có PostgreSQL 16, có thể dùng một cluster riêng mà không
+thay đổi dịch vụ PostgreSQL đang có. Ví dụ trên macOS/Homebrew, chạy trong cùng một terminal:
+
+```sh
+task_pg_bin=/opt/homebrew/opt/postgresql@16/bin
+task_pg_dir=$(mktemp -d /private/tmp/expense-tracker-pg16.XXXXXX)
+"$task_pg_bin/initdb" -D "$task_pg_dir/data" -U expense_tracker --encoding=UTF8 --locale=C --auth-local=trust --auth-host=scram-sha-256 --pwprompt
+"$task_pg_bin/pg_ctl" -D "$task_pg_dir/data" -l "$task_pg_dir/server.log" -o "-h 127.0.0.1 -p 55432 -k $task_pg_dir" -w start
+"$task_pg_bin/createdb" -h 127.0.0.1 -p 55432 -U expense_tracker -W expense_tracker
+"$task_pg_bin/psql" -h 127.0.0.1 -p 55432 -U expense_tracker -W -d expense_tracker -c 'SELECT 1 AS connected;'
+```
+
+Chọn mật khẩu local ở bước `initdb`, nhập lại khi được hỏi; cập nhật `.env` với mật khẩu này
+và port `55432` cho cả hai URL. Nếu mật khẩu có ký tự đặc biệt, URL-encode phần mật khẩu trong
+URL kết nối. Nếu port đã được dùng, chọn port riêng khác và cập nhật mọi lệnh/URL tương ứng.
+Ghi lại đường dẫn `$task_pg_dir` để có thể dừng đúng cluster:
+
+```sh
+"$task_pg_bin/pg_ctl" -D "$task_pg_dir/data" -m fast -w stop
+```
+
+Cluster trong `/private/tmp` dùng cho phát triển/kiểm chứng, có thể bị hệ điều hành dọn;
+không lưu dữ liệu cần giữ lâu dài ở đó. Không chạy Docker và fallback trên cùng port.

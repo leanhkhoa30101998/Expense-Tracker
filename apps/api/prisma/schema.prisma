@@ -1,0 +1,140 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TxType {
+  EXPENSE
+  INCOME
+}
+
+enum Currency {
+  VND
+}
+
+model User {
+  id                 String              @id @default(cuid())
+  email              String              @unique
+  name               String
+  avatarUrl          String?
+  googleId           String              @unique
+  appleId            String?             @unique
+  timezone           String              @default("Asia/Ho_Chi_Minh")
+  createdAt          DateTime            @default(now())
+  wallets            Wallet[]
+  categories         Category[]
+  transactions       Transaction[]
+  transfers          Transfer[]
+  sessions           Session[]
+  idempotencyRecords IdempotencyRecord[]
+}
+
+model IdempotencyRecord {
+  id           String   @id @default(cuid())
+  ownerId      String
+  operation    String
+  key          String   @db.VarChar(128)
+  requestHash  String
+  responseCode Int
+  responseBody Json
+  createdAt    DateTime @default(now())
+  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, operation, key])
+}
+
+model Session {
+  id               String    @id @default(cuid())
+  userId           String
+  refreshTokenHash String    @unique
+  client           String
+  userAgent        String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Wallet {
+  id             String        @id @default(cuid())
+  ownerId        String
+  name           String
+  currency       Currency      @default(VND)
+  initialBalance BigInt        @default(0)
+  color          String?
+  icon           String?
+  sortOrder      Int           @default(0)
+  archivedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  owner          User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  transactions   Transaction[]
+  transfersFrom  Transfer[]    @relation("TransfersFrom")
+  transfersTo    Transfer[]    @relation("TransfersTo")
+
+  @@unique([ownerId, name])
+  @@unique([ownerId, id])
+}
+
+model Category {
+  id           String        @id @default(cuid())
+  ownerId      String
+  type         TxType
+  name         String
+  icon         String
+  color        String?
+  sortOrder    Int           @default(0)
+  archivedAt   DateTime?
+  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@unique([ownerId, type, name])
+  @@unique([ownerId, id, type])
+}
+
+model Transaction {
+  id         String    @id @default(cuid())
+  ownerId    String
+  walletId   String
+  categoryId String
+  type       TxType
+  amount     BigInt
+  occurredOn DateTime  @db.Date
+  note       String?   @db.VarChar(500)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+  owner      User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  wallet     Wallet    @relation(fields: [ownerId, walletId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  category   Category  @relation(fields: [ownerId, categoryId, type], references: [ownerId, id, type], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ownerId, occurredOn])
+  @@index([ownerId, walletId])
+  @@index([ownerId, categoryId, type])
+}
+
+model Transfer {
+  id           String    @id @default(cuid())
+  ownerId      String
+  fromWalletId String
+  toWalletId   String
+  amount       BigInt
+  occurredOn   DateTime  @db.Date
+  note         String?
+  createdAt    DateTime  @default(now())
+  deletedAt    DateTime?
+  owner        User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  fromWallet   Wallet    @relation("TransfersFrom", fields: [ownerId, fromWalletId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  toWallet     Wallet    @relation("TransfersTo", fields: [ownerId, toWalletId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ownerId, occurredOn])
+  @@index([ownerId, fromWalletId])
+  @@index([ownerId, toWalletId])
+}

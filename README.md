@@ -6,6 +6,7 @@ Yêu cầu: Node.js 22 (từ 22.12) và pnpm 10. Phiên bản pnpm được cố
 
 ```sh
 pnpm install
+# Chuẩn bị DB dev/test theo mục PostgreSQL và Prisma bên dưới trước khi chạy test.
 pnpm lint
 pnpm typecheck
 pnpm test
@@ -70,10 +71,46 @@ Ghi lại đường dẫn `$task_pg_dir` để có thể dừng đúng cluster:
 Cluster trong `/private/tmp` dùng cho phát triển/kiểm chứng, có thể bị hệ điều hành dọn;
 không lưu dữ liệu cần giữ lâu dài ở đó. Không chạy Docker và fallback trên cùng port.
 
+## Prisma và database test
+
+Prisma 7 dùng adapter `pg` cho DB local. Prisma Client được generate vào
+`apps/api/src/generated/prisma` và không commit; các root scripts tự generate trước khi chạy.
+CLI config nằm trong `apps/api/src/config/` và đọc `.env` root bằng Node.js, không in credentials.
+
+Tạo thêm database `expense_tracker_test` riêng trên cùng PostgreSQL instance. Với Docker:
+
+```sh
+docker compose exec postgres createdb -U expense_tracker expense_tracker_test
+```
+
+Với fallback Homebrew, dùng lại `task_pg_bin` từ phần trên:
+
+```sh
+"$task_pg_bin/createdb" -h 127.0.0.1 -p 55432 -U expense_tracker -W expense_tracker_test
+```
+
+Đặt `TEST_DATABASE_URL` trong `.env` trỏ vào database này (cùng port/user/password với DB dev,
+tên DB kết thúc bằng `_test`). Sau đó:
+
+```sh
+pnpm --filter api db:validate
+pnpm --filter api db:migrate
+pnpm --filter api db:migrate:test
+pnpm test
+```
+
+`db:migrate` dành cho phát triển; `db:migrate:test` chỉ apply các migration đã có vào DB test.
+Guard từ chối test URL ngoài loopback, tên DB không kết thúc `_test`, schema khác `public` hoặc
+query override host/database. Khi không có `TEST_DATABASE_URL`, chỉ được dùng `DATABASE_URL`
+nếu chính URL đó vượt qua guard (CI dùng DB test riêng). Test files chạy tuần tự; trước mỗi
+DB test chỉ truncate các bảng ứng dụng trong DB test đã được kiểm tra, không truncate DB dev.
+SQL CHECK bổ sung trong migration bảo vệ số tiền > 0 và chuyển giữa hai ví khác nhau;
+composite foreign keys bảo vệ cùng chủ sở hữu và đúng loại danh mục. Không sửa migration đã merge.
+
 ## CI
 
 GitHub Actions chạy khi push, mở/cập nhật PR hoặc chạy thủ công. Job dùng Node.js 22,
 pnpm theo `packageManager` và PostgreSQL 16 service riêng với database `expense_tracker_test`.
 Credentials trong workflow là giá trị giả dành riêng cho container CI tạm; không đọc `.env`
 hoặc secrets local/production. Sau khi kiểm tra kết nối DB, job chạy lần lượt:
-lint/format → typecheck → test → build. Workflow không deploy và không chạy migration production.
+lint/format → typecheck → migration DB test → test → build. Workflow không deploy và không chạy migration production.

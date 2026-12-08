@@ -29,6 +29,7 @@ const envSchema = z.object({
   WEB_ORIGIN: webOriginSchema.default('http://localhost:5173'),
   DATABASE_URL: databaseUrlSchema,
   DIRECT_URL: databaseUrlSchema.optional(),
+  TEST_DATABASE_URL: databaseUrlSchema.optional(),
 });
 
 export class ConfigurationError extends Error {

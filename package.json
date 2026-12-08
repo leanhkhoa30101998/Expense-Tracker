@@ -9,15 +9,15 @@
     "pnpm": ">=10 <11"
   },
   "scripts": {
-    "dev": "pnpm --filter @expense-tracker/shared build && pnpm --parallel --filter @expense-tracker/shared --filter api --filter web dev",
-    "build": "pnpm -r build",
-    "lint": "pnpm --filter @expense-tracker/shared build && eslint . --max-warnings=0 && pnpm format:check",
+    "dev": "pnpm --filter api db:generate && pnpm --filter @expense-tracker/shared build && pnpm --parallel --filter @expense-tracker/shared --filter api --filter web dev",
+    "build": "pnpm --filter api db:generate && pnpm -r build",
+    "lint": "pnpm --filter api db:generate && pnpm --filter @expense-tracker/shared build && eslint . --max-warnings=0 && pnpm format:check",
     "lint:fix": "eslint . --fix && pnpm format",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,yaml,yml,css,html}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,yaml,yml,css,html}\"",
-    "typecheck": "pnpm --filter @expense-tracker/shared build && tsc --noEmit -p tsconfig.json && pnpm -r typecheck",
-    "test": "pnpm --filter @expense-tracker/shared build && vitest run",
-    "test:watch": "pnpm --filter @expense-tracker/shared build && vitest",
+    "typecheck": "pnpm --filter api db:generate && pnpm --filter @expense-tracker/shared build && tsc --noEmit -p tsconfig.json && pnpm -r typecheck",
+    "test": "pnpm --filter api db:generate && pnpm --filter @expense-tracker/shared build && vitest run",
+    "test:watch": "pnpm --filter api db:generate && pnpm --filter @expense-tracker/shared build && vitest",
     "prepare": "husky"
   },
   "devDependencies": {

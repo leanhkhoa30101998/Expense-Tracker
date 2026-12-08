@@ -8,7 +8,7 @@ export type WalletBalance = Wallet & { balance: string; total: string };
 
 // Aggregate each movement independently to avoid multiplying rows across joins.
 // NUMERIC arithmetic also permits totals beyond PostgreSQL BIGINT.
-function balances(db: Reader, ownerId: string, id?: string) {
+export function walletBalances(db: Reader, ownerId: string, id?: string) {
   return db.$queryRaw<WalletBalance[]>(Prisma.sql`
     WITH movements AS (
       SELECT "walletId" AS id,
@@ -46,7 +46,7 @@ function changes(input: UpdateWalletInput) {
 export function createWalletsRepo(db: Database) {
   return {
     list(ownerId: string) {
-      return balances(db, ownerId);
+      return walletBalances(db, ownerId);
     },
     create(ownerId: string, input: CreateWalletInput) {
       return db.$transaction(async (tx) => {
@@ -61,7 +61,7 @@ export function createWalletsRepo(db: Database) {
             sortOrder: input.sortOrder ?? 0,
           },
         });
-        return (await balances(tx, ownerId, wallet.id))[0]!;
+        return (await walletBalances(tx, ownerId, wallet.id))[0]!;
       });
     },
     update(ownerId: string, id: string, input: UpdateWalletInput) {
@@ -71,7 +71,7 @@ export function createWalletsRepo(db: Database) {
           data: changes(input),
         });
         if (!result.count) return null;
-        return (await balances(tx, ownerId, id))[0]!;
+        return (await walletBalances(tx, ownerId, id))[0]!;
       });
     },
     async archive(ownerId: string, id: string) {

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 import { dateOnlySchema, nonnegativeMoneySchema, yearMonthSchema } from './common.js';
+import { categorySchema } from './category.js';
+import { walletsResponseSchema } from './wallet.js';
 
 export const calendarQuerySchema = z.strictObject({ month: yearMonthSchema });
 export const overviewQuerySchema = calendarQuerySchema;
@@ -14,3 +16,11 @@ export const calendarResponseSchema = z.strictObject({
 });
 
 export type CalendarResponse = z.output<typeof calendarResponseSchema>;
+export const overviewResponseSchema = walletsResponseSchema.extend({
+  totals: totalsSchema,
+  previousTotals: totalsSchema,
+  topCategories: z
+    .array(z.strictObject({ category: categorySchema, amount: nonnegativeMoneySchema }))
+    .max(5),
+});
+export type OverviewResponse = z.output<typeof overviewResponseSchema>;

@@ -23,6 +23,9 @@ import { createCategoriesService } from './modules/categories/categories.service
 import { createMeRepo } from './modules/me/me.repo.js';
 import { meRoutes } from './modules/me/me.routes.js';
 import { createMeService } from './modules/me/me.service.js';
+import { createStatsRepo } from './modules/stats/stats.repo.js';
+import { statsRoutes } from './modules/stats/stats.routes.js';
+import { createStatsService } from './modules/stats/stats.service.js';
 import { createWalletsRepo } from './modules/wallets/wallets.repo.js';
 import { walletsRoutes } from './modules/wallets/wallets.routes.js';
 import { createWalletsService } from './modules/wallets/wallets.service.js';
@@ -135,6 +138,11 @@ export function buildApp(options: AppOptions = {}) {
     prefix: '/api/v1/transfers',
     hooks,
     service: createTransfersService(createTransfersRepo(prisma)),
+  });
+  typedApp.register(statsRoutes, {
+    prefix: '/api/v1/stats',
+    hooks,
+    service: createStatsService(createStatsRepo(prisma)),
   });
   return typedApp;
 }

@@ -107,6 +107,15 @@ DB test chỉ truncate các bảng ứng dụng trong DB test đã được ki�
 SQL CHECK bổ sung trong migration bảo vệ số tiền > 0 và chuyển giữa hai ví khác nhau;
 composite foreign keys bảo vệ cùng chủ sở hữu và đúng loại danh mục. Không sửa migration đã merge.
 
+## Shared contracts
+
+`@expense-tracker/shared` export Zod schemas v1 cho auth/user/session, ví, danh mục, giao dịch,
+chuyển tiền, lịch và report filters; các type được suy ra từ schema. Tiền trong API luôn là
+chuỗi số nguyên, amount ghi DB là số dương trong signed BIGINT; số dư ban đầu cho phép âm.
+`money.ts` parse/format VND hoàn toàn bằng bigint, `dates.ts` kiểm tra ngày thực và tính khoảng
+tháng mà không suy ra ngày hiện tại trên server. Các module backend/frontend sẽ dùng các schema
+này khi triển khai từng tính năng, thay vì định nghĩa lại type/validation.
+
 ## CI
 
 GitHub Actions chạy khi push, mở/cập nhật PR hoặc chạy thủ công. Job dùng Node.js 22,

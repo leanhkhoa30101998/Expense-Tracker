@@ -1,5 +1,7 @@
+import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
 import Fastify from 'fastify';
 import {
   serializerCompiler,
@@ -10,11 +12,25 @@ import { z } from 'zod';
 
 import { readEnv, type Env } from './config/env.js';
 import { AppError } from './lib/errors.js';
+import { createGoogleVerifier, type GoogleVerifier } from './lib/google-verify.js';
+import { createAccessTokens } from './lib/tokens.js';
+import { createAuthRepo } from './modules/auth/auth.repo.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { createAuthService } from './modules/auth/auth.service.js';
+import { createMeRepo } from './modules/me/me.repo.js';
+import { meRoutes } from './modules/me/me.routes.js';
+import { createMeService } from './modules/me/me.service.js';
+import { registerAuth } from './plugins/auth.js';
 import { registerErrorHandler } from './plugins/error-handler.js';
+import { getPrismaClient, type Database } from './plugins/prisma.js';
 
 interface AppOptions {
   config?: Env;
   logger?: boolean;
+  /** Tests inject a client bound to the guarded *_test database. */
+  prisma?: Database;
+  /** Tests inject a fake; production verifies with Google. */
+  googleVerifier?: GoogleVerifier;
 }
 
 export function buildApp(options: AppOptions = {}) {
@@ -61,12 +77,32 @@ export function buildApp(options: AppOptions = {}) {
     strictPreflight: true,
   });
 
+  app.register(cookie);
+  // Limits are applied per scope (see auth routes), not globally.
+  app.register(rateLimit, { global: false });
+
+  const prisma = options.prisma ?? getPrismaClient(config.DATABASE_URL);
+  const tokens = createAccessTokens(config.JWT_SECRET);
+  const authRepo = createAuthRepo(prisma);
+  const hooks = registerAuth(app, { config, allowedOrigins, tokens, repo: authRepo });
+  const authService = createAuthService({
+    repo: authRepo,
+    verifier: options.googleVerifier ?? createGoogleVerifier(config.GOOGLE_CLIENT_IDS),
+    tokens,
+  });
+
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
   typedApp.get(
     '/api/v1/health',
     { schema: { response: { 200: z.object({ status: z.literal('ok') }) } } },
     () => ({ status: 'ok' as const }),
   );
+  typedApp.register(authRoutes, { prefix: '/api/v1/auth', config, hooks, service: authService });
+  typedApp.register(meRoutes, {
+    prefix: '/api/v1/me',
+    hooks,
+    service: createMeService(createMeRepo(prisma)),
+  });
 
   return typedApp;
 }

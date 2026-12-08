@@ -23,6 +23,11 @@ export const nativeTokensSchema = z.strictObject({
   accessToken: z.string().min(1),
   refreshToken: z.string().min(1),
 });
+// Only served when NODE_ENV is development/test; lets tests and E2E create distinct fake users.
+export const devLoginSchema = z.strictObject({
+  email: z.email().max(254).optional(),
+  name: nameSchema.optional(),
+});
 export const userSchema = z.strictObject({
   id: idSchema,
   email: z.email(),
@@ -51,6 +56,15 @@ export const sessionSchema = z.strictObject({
   isCurrent: z.boolean(),
 });
 
+// Web receives cookies and `{ user }`; native (`X-Client: native`) also receives the tokens in JSON.
+export const webAuthResponseSchema = z.strictObject({ user: userSchema });
+export const nativeAuthResponseSchema = webAuthResponseSchema.extend(nativeTokensSchema.shape);
+export const authResponseSchema = z.union([nativeAuthResponseSchema, webAuthResponseSchema]);
+export const sessionsResponseSchema = z.strictObject({ sessions: z.array(sessionSchema) });
+
 export type User = z.output<typeof userSchema>;
 export type GoogleLoginInput = z.output<typeof googleLoginSchema>;
 export type UpdateMeInput = z.output<typeof updateMeSchema>;
+export type DevLoginInput = z.output<typeof devLoginSchema>;
+export type Session = z.output<typeof sessionSchema>;
+export type AuthResponse = z.output<typeof authResponseSchema>;

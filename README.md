@@ -14,7 +14,7 @@ pnpm build
 ```
 
 Workspace gồm `apps/api`, `apps/web` và `packages/shared`. API Fastify hiện có health endpoint
-`http://127.0.0.1:3001/api/v1/health`; web vẫn là placeholder TypeScript, chờ React/Vite ở task 3.1.
+`http://127.0.0.1:3001/api/v1/health`; web React/Vite chạy tại `http://localhost:5173`.
 `pnpm dev` build shared trước rồi chạy watcher của shared cùng hai app và khởi động API.
 API dev/start dùng Node.js đọc `.env` ở root; biến đã có trong môi trường được ưu tiên hơn file.
 Các lệnh lint/typecheck/test cũng build shared trước để chạy được từ checkout sạch.
@@ -134,3 +134,11 @@ pnpm theo `packageManager` và PostgreSQL 16 service riêng với database `expe
 Credentials trong workflow là giá trị giả dành riêng cho container CI tạm; không đọc `.env`
 hoặc secrets local/production. Sau khi kiểm tra kết nối DB, job chạy lần lượt:
 lint/format → typecheck → migration DB test → test → build. Workflow không deploy và không chạy migration production.
+
+## Giao diện web
+
+Web dùng React 19, TanStack Router/Query, Tailwind CSS v4 và shadcn/ui (Radix Nova).
+Chạy `pnpm --filter web dev` hoặc `pnpm dev`; `pnpm --filter web build` tạo SPA trong
+`apps/web/dist`. Vite đọc biến môi trường từ `.env` ở root. Route chuẩn `/`, `/login`,
+`/wallets`, `/reports`, `/settings` mở trực tiếp và reload được qua Vite. Theme sáng/tối
+hiện lưu trong React cho phiên giao diện; lớp nền tảng và đăng nhập được bổ sung ở các task 3.3–3.5.

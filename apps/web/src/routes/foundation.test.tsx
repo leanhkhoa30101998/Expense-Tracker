@@ -1,0 +1,61 @@
+// @vitest-environment jsdom
+import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi as vitest } from 'vitest';
+import { routeTree } from '@/router';
+import { vi } from '@/lib/i18n/vi';
+
+// JSDOM has no scrolling implementation; navigation is exercised through RouterProvider.
+beforeEach(() => {
+  vitest.stubGlobal('scrollTo', vitest.fn());
+});
+afterEach(() => {
+  cleanup();
+  vitest.unstubAllGlobals();
+});
+describe('frontend foundation', () => {
+  it('renders the welcome screen, switches both themes and navigates with a standard URL', async () => {
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ['/'] }),
+    });
+    await router.load();
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty(
+      'textContent',
+      vi.heading + vi.headingAccent,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: vi.darkTheme }));
+    expect(
+      screen
+        .getByRole('button', { name: vi.lightTheme })
+        .closest('.app-theme')
+        ?.classList.contains('dark'),
+    ).toBe(true);
+    await user.click(screen.getByRole('button', { name: vi.lightTheme }));
+    expect(
+      screen
+        .getByRole('button', { name: vi.darkTheme })
+        .closest('.app-theme')
+        ?.classList.contains('dark'),
+    ).toBe(false);
+    await user.click(screen.getByRole('link', { name: vi.start }));
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty(
+      'textContent',
+      vi.loginHeading,
+    );
+    expect(router.state.location.pathname).toBe('/login');
+  });
+  it.each(['/wallets', '/reports', '/settings'])('opens %s directly', async (path) => {
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: [path] }),
+    });
+    await router.load();
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy();
+    expect(router.state.location.pathname).toBe(path);
+  });
+});

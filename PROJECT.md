@@ -333,7 +333,7 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 
 ### Phase 0 — Khởi tạo (≈ 0,5 ngày)
 - [x] **0.1** Monorepo pnpm, TS strict, ESLint + Prettier, scripts gốc `dev`, `build`, `lint`, `typecheck`, `test`. *Nghiệm thu:* `pnpm lint && pnpm typecheck` pass. *Review:* PASS; lint/typecheck/test/build và smoke shared watcher đã kiểm chứng, chưa có test nghiệp vụ ở bước scaffold.
-- [ ] **0.2** `docker-compose.yml` (Postgres 16) + `.env.example`. *Nghiệm thu:* kết nối được DB.
+- [x] **0.2** `docker-compose.yml` (Postgres 16) + `.env.example`. *Nghiệm thu:* kết nối được DB. *Review:* PASS; đã kết nối TCP PostgreSQL 16.16 local bằng user/database riêng và SELECT 1 thành công; máy chưa có Docker nên Compose runtime chưa kiểm chứng.
 - [ ] **0.3** CI GitHub Actions: lint → typecheck → test (service postgres). *Nghiệm thu:* workflow xanh.
 
 ### Phase 1 — Backend nền tảng (≈ 2 ngày)
@@ -404,6 +404,11 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 | `local` | **Hiện tại** — toàn bộ Phase 0–5.3 | Vite `:5173` | Fastify `:3001` | Postgres 16 trong Docker |
 | `preview` | Mỗi PR (sau khi có 5.5, trong hạn mức miễn phí) | Vercel preview URL | API preview cùng PR/commit | Neon branch riêng `pr-<số-PR>` |
 | `production` | Từ task 5.5 | `<tên>.vercel.app` | `<tên>-api.vercel.app` (truy cập qua rewrite `/api`) | Neon branch `main` |
+
+Local mặc định dùng Docker Compose. Nếu máy chưa có Docker nhưng đã có PostgreSQL 16,
+cho phép kiểm chứng bằng cluster tạm riêng trong `/private/tmp`, chỉ bind `127.0.0.1` và
+dùng port riêng (ví dụ `55432`); hướng dẫn ở `README.md`. Không thay đổi dịch vụ/DB có sẵn.
+Phải ghi rõ khi chỉ kiểm chứng fallback, không coi đó là bằng chứng Docker runtime đã chạy.
 
 ### 12.2 Lựa chọn và lý do (kiểm tra ngày 08/12/2026)
 

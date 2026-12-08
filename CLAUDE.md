@@ -133,3 +133,4 @@ pnpm --filter web test:e2e           # Playwright
 | 2026-12-08 | Review | Ví đã ẩn không tính vào tổng số dư; lịch sử và báo cáo Thu/Chi vẫn giữ giao dịch chưa bị xoá | Chủ dự án chốt |
 | 2026-12-08 | Review | Cho phép số dư âm khi chi/chuyển tiền, số tiền giao dịch/chuyển tiền vẫn > 0 | Chủ dự án chốt |
 | 2026-12-08 | Review | Cho sửa số dư ban đầu sau khi phát sinh giao dịch, không tự tạo giao dịch cân đối | Chủ dự án chốt |
+| 2026-12-08 | 0.2 | Máy chưa có Docker: kiểm chứng DB bằng PostgreSQL 16 local trong cluster tạm riêng, vẫn cung cấp Compose làm luồng mặc định | Giữ stack, không thay đổi dịch vụ/DB có sẵn; không tuyên bố đã test Docker runtime |

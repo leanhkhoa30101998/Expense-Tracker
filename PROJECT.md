@@ -335,7 +335,7 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 ### Phase 0 — Khởi tạo (≈ 0,5 ngày)
 - [x] **0.1** Monorepo pnpm, TS strict, ESLint + Prettier, scripts gốc `dev`, `build`, `lint`, `typecheck`, `test`. *Nghiệm thu:* `pnpm lint && pnpm typecheck` pass. *Review:* PASS; lint/typecheck/test/build và smoke shared watcher đã kiểm chứng, chưa có test nghiệp vụ ở bước scaffold.
 - [x] **0.2** `docker-compose.yml` (Postgres 16) + `.env.example`. *Nghiệm thu:* kết nối được DB. *Review:* PASS; đã kết nối TCP PostgreSQL 16.16 local bằng user/database riêng và SELECT 1 thành công; máy chưa có Docker nên Compose runtime chưa kiểm chứng.
-- [ ] **0.3** CI GitHub Actions: lint → typecheck → test (service postgres). *Nghiệm thu:* workflow xanh.
+- [x] **0.3** CI GitHub Actions: lint → typecheck → test (service postgres). *Nghiệm thu:* workflow xanh. *Review:* PASS; PostgreSQL connection, lint/typecheck/test/build thành công trên GitHub Actions run `48014969385` tại head `d7ddc12`.
 
 ### Phase 1 — Backend nền tảng (≈ 2 ngày)
 - [ ] **1.1** Fastify (`app.ts` tách `server.ts`), `config/env.ts` validate bằng zod, error-handler, `/health`, helmet, CORS theo mục 4.4. *Nghiệm thu:* test health = 200; preflight từ `capacitor://localhost` được chấp nhận.

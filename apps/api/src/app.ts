@@ -28,6 +28,9 @@ import { walletsRoutes } from './modules/wallets/wallets.routes.js';
 import { createWalletsService } from './modules/wallets/wallets.service.js';
 import { createTransactionsRepo } from './modules/transactions/transactions.repo.js';
 import { createTransactionsService } from './modules/transactions/transactions.service.js';
+import { createTransfersRepo } from './modules/transfers/transfers.repo.js';
+import { transfersRoutes } from './modules/transfers/transfers.routes.js';
+import { createTransfersService } from './modules/transfers/transfers.service.js';
 import { transactionsRoutes } from './modules/transactions/transactions.routes.js';
 import { registerAuth } from './plugins/auth.js';
 import { registerErrorHandler } from './plugins/error-handler.js';
@@ -127,6 +130,11 @@ export function buildApp(options: AppOptions = {}) {
     prefix: '/api/v1/transactions',
     hooks,
     service: createTransactionsService(createTransactionsRepo(prisma)),
+  });
+  typedApp.register(transfersRoutes, {
+    prefix: '/api/v1/transfers',
+    hooks,
+    service: createTransfersService(createTransfersRepo(prisma)),
   });
   return typedApp;
 }

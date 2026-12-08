@@ -38,7 +38,7 @@ pnpm --filter api db:generate        # tạo Prisma Client (được root script
 pnpm --filter api db:seed            # dữ liệu mẫu cho user dev
 pnpm dev                             # chạy api (:3001) + web (:5173)
 # Đăng nhập local không cần Google: POST /api/v1/auth/dev-login (chỉ dev/test),
-# hoặc đặt GOOGLE_CLIENT_ID_WEB trong .env để thử nút Google thật.
+# hoặc đặt GOOGLE_CLIENT_IDS trong .env để thử nút Google thật.
 pnpm lint && pnpm typecheck && pnpm test
 pnpm --filter web test:e2e           # Playwright
 ```
@@ -148,3 +148,10 @@ pnpm --filter web test:e2e           # Playwright
 | 2026-12-08 | 1.2 | Prisma 7 với @prisma/adapter-pg + pg cho PostgreSQL local; adapter Neon vẫn để task 5.4 | Prisma 7 yêu cầu driver adapter; Node22.12+ và TS5.9 phù hợp tài liệu chính thức |
 | 2026-12-08 | 1.2 | Composite foreign key ràng buộc owner/type và SQL CHECK cho amount > 0, hai ví khác nhau | Bảo vệ tính nhất quán dữ liệu ngay tại DB ngoài validation API |
 | 2026-12-08 | 1.3 | Amount/initialBalance giới hạn signed BIGINT; số dư/tổng trả về là chuỗi số nguyên không giới hạn; `parseVnd` chỉ nhận nhóm nghìn bằng dấu chấm | Khớp cột BigInt, tránh tràn khi cộng nhiều ví, tránh nhầm dấu phẩy thập phân |
+| 2026-12-08 | 1.4 | Access JWT bằng `jose`, HS256 với allowlist thuật toán, `iss`/`aud` riêng, 15 phút, chứa `sub` + `sid`; refresh token ngẫu nhiên, chỉ lưu SHA-256 | Chủ dự án duyệt `jose`; tránh nhầm thuật toán, refresh token không lộ nếu lộ DB |
+| 2026-12-08 | 1.4 | Xoay refresh bằng một `UPDATE ... WHERE hash cũ, chưa thu hồi, chưa hết hạn RETURNING`; request thua trả 401, không thu hồi session, không xoá cookie | Nguyên tử theo mục 9.1; request thua không ghi đè cookie mới của request thắng |
+| 2026-12-08 | 1.4 | Gửi đồng thời cookie access và Bearer (hoặc refresh ở cookie và body) → 400 `AMBIGUOUS_CREDENTIALS` | 400 thay vì 401 để client không lặp refresh-retry |
+| 2026-12-08 | 1.4 | Cookie host-only: `access_token` path `/api/v1`, `refresh_token` path `/api/v1/auth` | Refresh token chỉ gửi tới refresh/logout |
+| 2026-12-08 | 1.4 | Rate-limit `/auth/*` 10 request/phút theo IP, một bộ đếm chung cho mọi route auth, lưu trong bộ nhớ từng instance | Theo mục 12.3; chưa cấu hình trust proxy (task 5.4) |
+| 2026-12-08 | 1.4 | `JWT_SECRET` bắt buộc ở mọi môi trường; `GOOGLE_CLIENT_IDS` bắt buộc ở production, rỗng ở dev/test thì `/auth/google` luôn 401 | Không có secret mặc định có thể lọt ra production; dev dùng `dev-login` |
+| 2026-12-08 | 1.4 | User đã tồn tại giữ nguyên hồ sơ khi đăng nhập lại; tên Google được chuẩn hoá ≤ 100 ký tự, rỗng thì lấy phần trước `@` của email | Không ghi đè tên người dùng đã sửa qua `PATCH /me` |

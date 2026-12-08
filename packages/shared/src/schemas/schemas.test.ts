@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { MAX_INT64, MIN_INT64 } from '../money.js';
-import { googleLoginSchema, refreshSchema, updateMeSchema } from './auth.js';
+import {
+  authResponseSchema,
+  devLoginSchema,
+  googleLoginSchema,
+  refreshSchema,
+  updateMeSchema,
+} from './auth.js';
 import { categoryOrderSchema, createCategorySchema, updateCategorySchema } from './category.js';
 import {
   dateOnlySchema,
@@ -95,6 +101,7 @@ describe('v1 write payloads', () => {
     [createTransferSchema, transfer],
     [googleLoginSchema, { idToken: 'token' }],
     [refreshSchema, {}],
+    [devLoginSchema, {}],
     [updateMeSchema, { name: 'Tên' }],
   ] as const)(
     'rejects ownerId and internal soft-delete flags in write payloads',
@@ -133,6 +140,23 @@ describe('v1 write payloads', () => {
       true,
     );
     expect(updateMeSchema.safeParse({ avatarUrl: 'javascript:alert(1)' }).success).toBe(false);
+  });
+
+  it('accepts web and native auth responses but no unknown token fields', () => {
+    const user = {
+      id: 'user-a',
+      email: 'a@example.com',
+      name: 'A',
+      avatarUrl: null,
+      timezone: 'Asia/Ho_Chi_Minh',
+      createdAt: '2026-12-08T00:00:00.000Z',
+    };
+    expect(authResponseSchema.safeParse({ user }).success).toBe(true);
+    expect(
+      authResponseSchema.safeParse({ user, accessToken: 'a', refreshToken: 'r' }).success,
+    ).toBe(true);
+    expect(authResponseSchema.safeParse({ user, refreshTokenHash: 'h' }).success).toBe(false);
+    expect(devLoginSchema.safeParse({ email: 'not-an-email' }).success).toBe(false);
   });
 });
 

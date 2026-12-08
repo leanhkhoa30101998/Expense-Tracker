@@ -116,6 +116,17 @@ chuỗi số nguyên, amount ghi DB là số dương trong signed BIGINT; số d
 tháng mà không suy ra ngày hiện tại trên server. Các module backend/frontend sẽ dùng các schema
 này khi triển khai từng tính năng, thay vì định nghĩa lại type/validation.
 
+## Đăng nhập và phiên
+
+Đặt trong `.env`: `JWT_SECRET` (bắt buộc, ≥ 32 ký tự, ví dụ `openssl rand -base64 48`) và
+`GOOGLE_CLIENT_IDS` (danh sách client ID Google cách nhau bằng dấu phẩy; bắt buộc ở production).
+Local không cần Google: `POST /api/v1/auth/dev-login` (chỉ dev/test) với header
+`Origin: http://localhost:5173`, `X-Client: web` (cookie) hoặc `X-Client: native` (token JSON).
+Lần đăng nhập đầu tạo ví "Chi tiêu" và các danh mục mặc định. Web dùng cookie httpOnly
+`access_token`/`refresh_token`; native gửi `Authorization: Bearer` và refresh token trong body.
+Quy tắc CSRF, mã lỗi và rate-limit xem `PROJECT.md` mục 9.1. Test API dùng verifier Google giả
+và DB test thật; helper chung ở `apps/api/src/lib/test-app.ts`.
+
 ## CI
 
 GitHub Actions chạy khi push, mở/cập nhật PR hoặc chạy thủ công. Job dùng Node.js 22,

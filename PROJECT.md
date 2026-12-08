@@ -141,7 +141,7 @@ expense-tracker/
 │     ├─ plugins/       # prisma, auth (cookie + bearer), error-handler
 │     ├─ modules/<name>/  <name>.routes.ts | .service.ts | .repo.ts | .test.ts
 │     │   auth, me, wallets, categories, transactions, transfers, stats, reports, export
-│     └─ lib/           # dates, errors, google-verify
+│     └─ lib/           # dates, errors, google-verify, tokens (JWT/refresh), test-app (helper test)
 └─ apps/web/
    ├─ capacitor.config.ts         # thêm ở v1.2
    └─ src/
@@ -306,12 +306,12 @@ Mọi route trừ `/health` và `/auth/*` yêu cầu đăng nhập và lọc the
 | Method | Path | Mô tả |
 |---|---|---|
 | GET | `/health` | Kiểm tra sống |
-| POST | `/auth/google` | Body `{ idToken }`. Xác minh với Google (audience = các client ID web/iOS/Android), upsert user, tạo `Session`. Web: set cookie. Native (`X-Client: native`): trả `{ accessToken, refreshToken }` |
-| POST | `/auth/refresh` | Lấy refresh token từ cookie hoặc body, xoay vòng |
-| POST | `/auth/logout` | Thu hồi session hiện tại |
-| POST | `/auth/dev-login` | **Chỉ khi `NODE_ENV` là `development`/`test`** — đăng nhập user giả, dùng cho test và E2E |
+| POST | `/auth/google` | Body `{ idToken }`. Xác minh với Google (audience = các client ID web/iOS/Android), upsert user, tạo `Session`. Web: set cookie, trả `{ user }`. Native (`X-Client: native`): trả `{ user, accessToken, refreshToken }` |
+| POST | `/auth/refresh` | Lấy refresh token từ cookie hoặc body `{ refreshToken }` (gửi cả hai → 400), xoay vòng; trả cùng dạng với `/auth/google` |
+| POST | `/auth/logout` | Thu hồi session hiện tại (xác định bằng access token, hoặc refresh token từ cookie/body); luôn 204, web xoá cookie |
+| POST | `/auth/dev-login` | **Chỉ khi `NODE_ENV` là `development`/`test`** (production: 404) — body tuỳ chọn `{ email?, name? }`, đăng nhập/seed user giả, dùng cho test và E2E; trả như `/auth/google` |
 | GET / PATCH | `/me` | Thông tin user (tên, avatar, timezone) |
-| GET / DELETE | `/me/sessions`, `/me/sessions/:id` | Xem / đăng xuất từng thiết bị |
+| GET / DELETE | `/me/sessions`, `/me/sessions/:id` | `{ sessions }` các phiên đang hiệu lực, có `isCurrent` / đăng xuất từng thiết bị (gắn `revokedAt`, 204; phiên của người khác → 404) |
 | GET / POST | `/wallets` | Danh sách ví đang hoạt động kèm `balance` + `total` (chỉ cộng ví đang hoạt động, có thể âm) / tạo ví |
 | PATCH / DELETE | `/wallets/:id` | Sửa (gồm `initialBalance` dù đã có giao dịch) / ẩn (archive) |
 | GET / POST | `/categories?type=EXPENSE` | Danh sách / tạo |
@@ -343,6 +343,7 @@ Contract dùng chung được khai báo tại `packages/shared/src/schemas/`:
 - Client gom các request cần refresh về một lần refresh đang chạy; các request khác chờ kết quả và chỉ retry một lần. Web phối hợp giữa các tab qua adapter `platform/`; tab chờ phải kiểm tra lại phiên sau khi tab khác hoàn thành refresh. Refresh thất bại dẫn tới đăng nhập lại, không lặp vô hạn.
 - `X-Client` chỉ chọn cách truyền token, không chứng minh client đáng tin và không thay thế kiểm tra quyền/CSRF. Khi nhận đồng thời cookie access và Bearer, API từ chối request để tránh chọn nhầm phiên.
 - Chống CSRF cho luồng web: các request ghi dữ liệu, login, refresh và logout phải có `Origin` trong allowlist, header `X-Client: web` và content type `application/json` khi có body. Từ chối Origin không hợp lệ trước khi thực hiện nghiệp vụ; CORS chỉ cho phép origin cụ thể. Request tự nhận `native` vẫn phải kiểm tra Origin nếu có; request dùng cookie luôn áp dụng kiểm tra CSRF của web. Native không gửi cookie, dùng JSON + token theo mục 4.4.
+- Đã triển khai (task 1.4): cookie `access_token` (path `/api/v1`, 15 phút) và `refresh_token` (path `/api/v1/auth`, 30 ngày, trượt khi xoay vòng), host-only, `httpOnly`, `SameSite=Lax`, `Secure` ở production. Access JWT HS256 (`sub` = user, `sid` = session). Native phải gửi `X-Client: native` cho request ghi. Mã lỗi: `UNAUTHORIZED` 401, `AMBIGUOUS_CREDENTIALS` 400 (cookie access + Bearer, hoặc refresh token ở cả cookie và body), `ORIGIN_NOT_ALLOWED` 403, `CSRF_REJECTED` 403, `INVALID_GOOGLE_TOKEN` 401, `ACCOUNT_CONFLICT` 409 (email đã gắn tài khoản Google khác), `RATE_LIMITED` 429 (10 request/phút mỗi IP, dùng chung cho mọi `/auth/*`, bộ nhớ theo instance).
 
 ## 10. Kế hoạch thực hiện
 
@@ -357,7 +358,7 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 - [x] **1.1** Fastify (`app.ts` tách `server.ts`), `config/env.ts` validate bằng zod, error-handler, `/health`, helmet, CORS theo mục 4.4. *Nghiệm thu:* test health = 200; preflight từ `capacitor://localhost` được chấp nhận. *Review:* PASS; 31 tests, lint/typecheck/build đạt; HTTP health thật từ cả dev/start = 200 và xác minh đọc `.env` root.
 - [x] **1.2** Prisma schema mục 8 (gồm `IdempotencyRecord`) + migration đầu. *Nghiệm thu:* `prisma migrate dev` sạch; unique key chống trùng được tạo trong DB. *Review:* PASS; Prisma validate/generate và migration dev/test đạt; 54 tests gồm DB FK/CHECK/BigInt/DATE và safety guard; lint/typecheck/build/frozen install đạt.
 - [x] **1.3** `packages/shared`: zod schemas + `money.ts` (parse "1.234.000" → `bigint`, format `1.234.000 ₫`, rút gọn `566k`, `1,2tr`). *Nghiệm thu:* ≥ 10 unit test gồm âm, 0, số lớn. *Review:* PASS; 97 unit test shared (money/dates/schemas) gồm âm, 0, biên BIGINT và tổng vượt BIGINT; lint/typecheck/test toàn repo (151 tests) đạt.
-- [ ] **1.4** Plugin auth: đọc access token từ cookie **hoặc** header Bearer; `POST /auth/google` (verify ID token, upsert user, seed lần đầu, tạo Session); `refresh` xoay vòng nguyên tử; `logout`; `dev-login` chỉ ở dev/test; `GET /me`, sessions; CSRF theo mục 9.1. Rate-limit 10 req/phút cho `/auth/*`. *Nghiệm thu:* test với verifier Google được mock: user mới được seed đúng; hai refresh đồng thời chỉ một request thành công; refresh cũ bị từ chối; access token của session đã thu hồi bị từ chối ngay; Origin sai bị chặn kể cả khi gửi `X-Client: native`; luồng web (cookie) và native (JSON + Bearer) đều chạy; `dev-login` trả 404 khi `NODE_ENV=production`.
+- [x] **1.4** Plugin auth: đọc access token từ cookie **hoặc** header Bearer; `POST /auth/google` (verify ID token, upsert user, seed lần đầu, tạo Session); `refresh` xoay vòng nguyên tử; `logout`; `dev-login` chỉ ở dev/test; `GET /me`, sessions; CSRF theo mục 9.1. Rate-limit 10 req/phút cho `/auth/*`. *Nghiệm thu:* test với verifier Google được mock: user mới được seed đúng; hai refresh đồng thời chỉ một request thành công; refresh cũ bị từ chối; access token của session đã thu hồi bị từ chối ngay; Origin sai bị chặn kể cả khi gửi `X-Client: native`; luồng web (cookie) và native (JSON + Bearer) đều chạy; `dev-login` trả 404 khi `NODE_ENV=production`. *Review:* PASS; 209 tests (55 mới cho auth/me/Google verifier) trên DB test thật; test refresh đồng thời dùng khóa dòng DB và đã kiểm chứng fail với bản đọc-rồi-ghi; lint/typecheck đạt.
 
 ### Phase 2 — Backend nghiệp vụ (≈ 2,5 ngày)
 - [ ] **2.1** Wallets CRUD + số dư bằng SQL + total; xoá mềm theo mục 8.1 và quy tắc số dư mục 8.3. *Nghiệm thu:* số dư đúng sau chuỗi thu/chi/chuyển, kể cả số dư âm; ví đã ẩn không còn trong danh sách/bộ chọn và không tính vào total; lịch sử liên quan vẫn còn; DELETE lặp lại trả 204; sửa initialBalance sau khi có giao dịch làm balance/total đổi đúng chênh lệch, không thay đổi giao dịch hoặc tổng Thu/Chi.

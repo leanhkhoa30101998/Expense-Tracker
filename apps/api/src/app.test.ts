@@ -9,6 +9,7 @@ const config = readEnv({
   NODE_ENV: 'test',
   DATABASE_URL: 'postgresql://ci-user:dummy@127.0.0.1:5432/expense_tracker_test',
   WEB_ORIGIN: 'http://localhost:5173',
+  JWT_SECRET: 'test-only-jwt-secret-with-32-plus-characters',
 });
 const apps: ReturnType<typeof buildApp>[] = [];
 

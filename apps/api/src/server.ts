@@ -1,5 +1,6 @@
 import { buildApp } from './app.js';
 import { ConfigurationError, readEnv } from './config/env.js';
+import { disconnectPrismaClient } from './plugins/prisma.js';
 
 async function main() {
   const config = readEnv();
@@ -9,10 +10,13 @@ async function main() {
   function shutdown() {
     if (closing) return;
     closing = true;
-    void app.close().catch(() => {
-      app.log.error('Không thể đóng API an toàn.');
-      process.exitCode = 1;
-    });
+    void app
+      .close()
+      .then(disconnectPrismaClient)
+      .catch(() => {
+        app.log.error('Không thể đóng API an toàn.');
+        process.exitCode = 1;
+      });
   }
 
   process.once('SIGINT', shutdown);

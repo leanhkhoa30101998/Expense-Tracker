@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { ConfigurationError, readEnv } from './env.js';
 
-const base = { DATABASE_URL: 'postgresql://ci-user:dummy@127.0.0.1:5432/expense_tracker_test' };
+const base = {
+  DATABASE_URL: 'postgresql://ci-user:dummy@127.0.0.1:5432/expense_tracker_test',
+  JWT_SECRET: 'test-only-jwt-secret-with-32-plus-characters',
+};
 
 describe('environment configuration', () => {
   it('uses local defaults and falls back to the database URL for direct connections', () => {
@@ -13,6 +16,7 @@ describe('environment configuration', () => {
       PORT: 3001,
       WEB_ORIGIN: 'http://localhost:5173',
       DIRECT_URL: base.DATABASE_URL,
+      GOOGLE_CLIENT_IDS: [],
     });
   });
 
@@ -23,8 +27,30 @@ describe('environment configuration', () => {
         NODE_ENV: 'production',
         PORT: '4001',
         WEB_ORIGIN: 'https://example.com/',
+        GOOGLE_CLIENT_IDS: ' web.apps.googleusercontent.com, ios.apps.googleusercontent.com ,',
       }),
-    ).toMatchObject({ NODE_ENV: 'production', PORT: 4001, WEB_ORIGIN: 'https://example.com' });
+    ).toMatchObject({
+      NODE_ENV: 'production',
+      PORT: 4001,
+      WEB_ORIGIN: 'https://example.com',
+      GOOGLE_CLIENT_IDS: ['web.apps.googleusercontent.com', 'ios.apps.googleusercontent.com'],
+    });
+  });
+
+  it('requires a strong JWT secret and Google client IDs in production without echoing them', () => {
+    const shortSecret = 'short-private-secret';
+    try {
+      readEnv({ ...base, JWT_SECRET: shortSecret });
+      expect.fail('Short JWT secret must be rejected');
+    } catch (error) {
+      expect(String(error)).toContain('JWT_SECRET');
+      expect(String(error)).not.toContain(shortSecret);
+    }
+    expect(() => readEnv({ DATABASE_URL: base.DATABASE_URL })).toThrow('JWT_SECRET');
+    expect(() => readEnv({ ...base, NODE_ENV: 'production' })).toThrow('GOOGLE_CLIENT_IDS');
+    expect(() => readEnv({ ...base, GOOGLE_CLIENT_IDS: 'has space.apps' })).toThrow(
+      'GOOGLE_CLIENT_IDS',
+    );
   });
 
   it.each(['0', '-1', '65536', 'not-a-port', '1.5'])('rejects an invalid port: %s', (PORT) => {

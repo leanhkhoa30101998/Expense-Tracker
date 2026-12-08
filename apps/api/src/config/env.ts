@@ -21,16 +21,47 @@ const webOriginSchema = z
   }, 'Expected one HTTP(S) origin without a path or credentials')
   .transform((value) => new URL(value).origin);
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  HOST: z.string().min(1).default('127.0.0.1'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3001),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  WEB_ORIGIN: webOriginSchema.default('http://localhost:5173'),
-  DATABASE_URL: databaseUrlSchema,
-  DIRECT_URL: databaseUrlSchema.optional(),
-  TEST_DATABASE_URL: databaseUrlSchema.optional(),
-});
+const googleClientIdsSchema = z
+  .string()
+  .default('')
+  .transform((value) =>
+    value
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => id !== ''),
+  )
+  .pipe(
+    z
+      .array(
+        z
+          .string()
+          .max(256)
+          .regex(/^[^\s]+$/),
+      )
+      .max(10),
+  );
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    HOST: z.string().min(1).default('127.0.0.1'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    WEB_ORIGIN: webOriginSchema.default('http://localhost:5173'),
+    DATABASE_URL: databaseUrlSchema,
+    DIRECT_URL: databaseUrlSchema.optional(),
+    TEST_DATABASE_URL: databaseUrlSchema.optional(),
+    // HS256 key for access JWTs; never logged or included in configuration errors.
+    JWT_SECRET: z.string().min(32),
+    // Comma-separated Google OAuth client IDs (web/iOS/Android) accepted as ID token audience.
+    GOOGLE_CLIENT_IDS: googleClientIdsSchema,
+  })
+  .refine((value) => value.NODE_ENV !== 'production' || value.GOOGLE_CLIENT_IDS.length > 0, {
+    path: ['GOOGLE_CLIENT_IDS'],
+    message: 'Required in production',
+  });
 
 export class ConfigurationError extends Error {
   constructor(fields: string[]) {

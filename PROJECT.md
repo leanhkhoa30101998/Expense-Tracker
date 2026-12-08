@@ -314,9 +314,9 @@ Mọi route trừ `/health` và `/auth/*` yêu cầu đăng nhập và lọc the
 | GET / DELETE | `/me/sessions`, `/me/sessions/:id` | `{ sessions }` các phiên đang hiệu lực, có `isCurrent` / đăng xuất từng thiết bị (gắn `revokedAt`, 204; phiên của người khác → 404) |
 | GET / POST | `/wallets` | 200: `{ wallets, total }` ví đang hoạt động kèm `balance` (total chỉ cộng ví đang hoạt động, có thể âm) / 201: ví vừa tạo |
 | PATCH / DELETE | `/wallets/:id` | 200: ví sau khi sửa (gồm `initialBalance` dù đã có giao dịch) / 204: ẩn (archive), kể cả xoá lặp lại |
-| GET / POST | `/categories?type=EXPENSE` | Danh sách / tạo |
-| PATCH / DELETE | `/categories/:id` | Sửa / ẩn |
-| PUT | `/categories/order` | `[{ id, sortOrder }]` |
+| GET / POST | `/categories?type=EXPENSE` | 200: `{ categories }` đang hoạt động, lọc type tuỳ chọn / 201: danh mục vừa tạo |
+| PATCH / DELETE | `/categories/:id` | 200: danh mục sau sửa / 204: ẩn, kể cả xoá lặp lại |
+| PUT | `/categories/order` | `[{ id, sortOrder }]`, cập nhật nguyên tử một phần danh sách; 204 |
 | GET | `/transactions?from&to&walletId&categoryId&type&q&cursor&limit` | Danh sách, phân trang cursor |
 | POST / PATCH / DELETE | `/transactions`, `/transactions/:id` | Tạo / sửa / xoá mềm |
 | GET / POST / DELETE | `/transfers`, `/transfers/:id` | Lịch sử / tạo / huỷ |
@@ -334,6 +334,7 @@ Contract dùng chung được khai báo tại `packages/shared/src/schemas/`:
 - Ngày là `YYYY-MM-DD` thực, năm `0001`–`9999`; tháng lịch là `YYYY-MM`. Timestamp tạo/sửa/ẩn/xoá là ISO UTC (hoặc null cho flag chưa có). Bộ lọc `from`/`to` bao gồm hai đầu; phân trang mặc định 50, tối đa 100. Report query `year`/`month` từ HTTP được parse sang số, bỏ month là cả năm. `q` thuộc v1.1, chưa nhận ở schema v1.0.
 - Danh sách ví trả `{ wallets, total }`; giao dịch trả `{ transactions, nextCursor }`; chuyển tiền trả `{ transfers, nextCursor }`. Giao dịch chứa `wallet` và `category`, chuyển tiền chứa `fromWallet`/`toWallet` để giữ thông tin tham chiếu đã ẩn trong lịch sử; DTO không lộ ownerId, Google/Apple ID hoặc refresh token hash.
 - Ví sắp xếp theo `sortOrder`, `createdAt`, `id` tăng dần; danh sách rỗng trả `wallets: []`, `total: "0"`. Tạo/sửa trùng tên ví cùng người dùng trả 409 `WALLET_NAME_CONFLICT` (tên của ví đã ẩn vẫn được giữ theo unique key). Sửa ví đã ẩn hoặc sửa/xoá ID không tồn tại hay thuộc người khác trả 404 `NOT_FOUND`.
+- Danh mục sắp xếp theo `sortOrder`, `id` tăng dần. Trùng tên cùng người dùng và loại trả 409 `CATEGORY_NAME_CONFLICT`, kể cả tên đã ẩn; đổi loại danh mục đã có giao dịch (kể cả đã xoá) trả 422 `CATEGORY_TYPE_IN_USE`. Sắp xếp có ID không tồn tại/người khác trả 404; có danh mục của mình đã ẩn trả 422 `CATEGORY_ARCHIVED`; không cập nhật bất kỳ thứ tự nào khi danh sách không hợp lệ.
 - Shared schema kiểm tra hình dạng/kiểu/giới hạn; các quy tắc cùng ví, quyền sở hữu, danh mục sai loại và mục đã ẩn do service xử lý theo HTTP status đã chốt (cùng ví → 422, ID người khác → 404).
 - `parseVnd` nhận chữ số hoặc nhóm nghìn bằng dấu chấm, có thể kèm dấu âm và hậu tố ₫/đ/VND; không nhận dấu phẩy, số mũ hoặc nhóm sai. `formatVndShort` chỉ phục vụ hiển thị, làm tròn một chữ số thập phân bằng bigint (nửa đơn vị làm tròn ra xa 0), dùng k/tr/tỷ và nâng 1000k thành 1tr; không dùng kết quả rút gọn để lưu/tính tiền.
 
@@ -363,7 +364,7 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 
 ### Phase 2 — Backend nghiệp vụ (≈ 2,5 ngày)
 - [x] **2.1** Wallets CRUD + số dư bằng SQL + total; xoá mềm theo mục 8.1 và quy tắc số dư mục 8.3. *Nghiệm thu:* số dư đúng sau chuỗi thu/chi/chuyển, kể cả số dư âm; ví đã ẩn không còn trong danh sách/bộ chọn và không tính vào total; lịch sử liên quan vẫn còn; DELETE lặp lại trả 204; sửa initialBalance sau khi có giao dịch làm balance/total đổi đúng chênh lệch, không thay đổi giao dịch hoặc tổng Thu/Chi. *Review:* PASS; 229 tests (20 mới cho wallets) trên PostgreSQL 16 test riêng, lint/typecheck đạt; kiểm chứng số dư âm, tổng vượt BIGINT, archive giữ lịch sử, DELETE lặp, cô lập người dùng và PATCH/archive đồng thời.
-- [ ] **2.2** Categories CRUD + ẩn + sắp xếp. *Nghiệm thu:* DELETE danh mục đã có giao dịch trả 204 và gắn `archivedAt`; danh mục không còn trong danh sách/bộ chọn, lịch sử và tổng Thu/Chi giữ nguyên; từ chối ID người khác cả khi sắp xếp.
+- [x] **2.2** Categories CRUD + ẩn + sắp xếp. *Nghiệm thu:* DELETE danh mục đã có giao dịch trả 204 và gắn `archivedAt`; danh mục không còn trong danh sách/bộ chọn, lịch sử và tổng Thu/Chi giữ nguyên; từ chối ID người khác cả khi sắp xếp. *Review:* PASS; lint/typecheck và 252 tests đạt trên PostgreSQL 16 test riêng, gồm 23 test danh mục: giữ lịch sử/tổng khi ẩn, chặn đổi loại đã dùng, cô lập người dùng, rollback sắp xếp và yêu cầu đồng thời.
 - [ ] **2.3** Transactions CRUD, bộ lọc, phân trang cursor, xoá mềm; kiểm tra tham chiếu theo mục 8.1 và chống trùng theo mục 8.2. *Nghiệm thu:* ID giao dịch/ví/danh mục của user khác trả 404 cả khi tạo/sửa; danh mục sai loại hoặc tham chiếu mới đã ẩn trả 422; khoản chi vượt số dư vẫn thành công và số dư âm đúng; amount bằng 0 hoặc âm bị từ chối; hai request tạo đồng thời cùng khóa chỉ sinh một giao dịch; retry trả kết quả cũ, đổi payload cùng khóa trả 409.
 - [ ] **2.4** Transfers trong `prisma.$transaction`, kiểm tra quyền sở hữu hai ví và chống trùng. *Nghiệm thu:* cùng ví → 422; ví người khác → 404; ví đã ẩn → 422; chuyển vượt số dư hoặc từ ví đã âm vẫn thành công, số dư hai ví đúng và total không đổi; amount bằng 0 hoặc âm bị từ chối; hai request đồng thời cùng khóa chỉ chuyển một lần; huỷ chuyển tiền khôi phục đúng số dư.
 - [ ] **2.5** `GET /stats/calendar`, `GET /stats/overview`. *Nghiệm thu:* giao dịch ngày cuối tháng không lẫn sang tháng sau.

@@ -17,6 +17,9 @@ import { createAccessTokens } from './lib/tokens.js';
 import { createAuthRepo } from './modules/auth/auth.repo.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
+import { createCategoriesRepo } from './modules/categories/categories.repo.js';
+import { categoriesRoutes } from './modules/categories/categories.routes.js';
+import { createCategoriesService } from './modules/categories/categories.service.js';
 import { createMeRepo } from './modules/me/me.repo.js';
 import { meRoutes } from './modules/me/me.routes.js';
 import { createMeService } from './modules/me/me.service.js';
@@ -111,6 +114,11 @@ export function buildApp(options: AppOptions = {}) {
     prefix: '/api/v1/wallets',
     hooks,
     service: createWalletsService(createWalletsRepo(prisma)),
+  });
+  typedApp.register(categoriesRoutes, {
+    prefix: '/api/v1/categories',
+    hooks,
+    service: createCategoriesService(createCategoriesRepo(prisma)),
   });
   return typedApp;
 }

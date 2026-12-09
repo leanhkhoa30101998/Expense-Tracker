@@ -42,13 +42,15 @@ export function AppShell() {
   };
   const path = useRouterState({ select: (state) => state.location.pathname });
   const title =
-    path === '/wallets'
-      ? vi.wallets
-      : path === '/reports'
-        ? vi.reports
-        : path === '/settings'
-          ? vi.settings
-          : vi.home;
+    path === '/categories'
+      ? vi.manageCategories
+      : path === '/wallets'
+        ? vi.wallets
+        : path === '/reports'
+          ? vi.reports
+          : path === '/settings'
+            ? vi.settings
+            : vi.home;
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">

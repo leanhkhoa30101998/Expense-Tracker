@@ -1,4 +1,5 @@
-import { LogOut, UserRound } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { Tags, ArrowRight, LogOut, UserRound } from 'lucide-react';
 import { useMe, useLogout } from '@/features/auth/api';
 import { profileInitials } from '@/features/auth/profile';
 import { ThemeToggle } from '@/components/layout/ThemeProvider';
@@ -22,6 +23,14 @@ export function Settings() {
         </div>
         <p className="settings-note">{vi.privateNote}</p>
       </section>
+      <Link to="/categories" className="settings-card settings-categories">
+        <Tags aria-hidden="true" size={22} />
+        <span>
+          <strong>{vi.manageCategories}</strong>
+          <span>{vi.manageCategoriesDescription}</span>
+        </span>
+        <ArrowRight aria-hidden="true" size={19} />
+      </Link>
       <section className="settings-card settings-theme">
         <div>
           <h2>{vi.appearance}</h2>

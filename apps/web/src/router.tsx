@@ -3,6 +3,7 @@ import { Foundation } from '@/components/layout/Foundation';
 import { AppShell } from '@/components/layout/AppShell';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import { Login } from '@/routes/Login';
+import { Categories } from '@/routes/Categories';
 import { Settings } from '@/routes/Settings';
 import { AuthGate } from '@/features/auth/AuthGate';
 import { AuthSessionBoundary } from '@/features/auth/AuthSessionBoundary';
@@ -63,8 +64,13 @@ const settingsRoute = createRoute({
   path: '/settings',
   component: Settings,
 });
+const categoriesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/categories',
+  component: Categories,
+});
 export const routeTree = rootRoute.addChildren([
-  appRoute.addChildren([indexRoute, walletsRoute, reportsRoute, settingsRoute]),
+  appRoute.addChildren([indexRoute, walletsRoute, reportsRoute, settingsRoute, categoriesRoute]),
   publicRoute.addChildren([loginRoute]),
 ]);
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

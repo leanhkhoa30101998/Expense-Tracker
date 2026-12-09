@@ -126,6 +126,7 @@ Tính năng chỉ gọi các interface này, không gọi thẳng `window`, `loc
 expense-tracker/
 ├─ .github/workflows/ci.yml
 ├─ CLAUDE.md / AGENTS.md (symlink) / PROJECT.md / README.md
+├─ eslint.config.mjs, eslint-platform-boundary.mjs, eslint-platform-boundary.d.mts
 ├─ docker-compose.yml, package.json, pnpm-workspace.yaml, .env.example
 ├─ packages/shared/src/
 │  ├─ schemas/          # zod: auth, wallet, category, transaction, transfer, stats, report
@@ -148,7 +149,7 @@ expense-tracker/
    ├─ capacitor.config.ts         # thêm ở v1.2
    └─ src/
       ├─ main.tsx, router.tsx      # React entrypoint, code-based TanStack routes
-      ├─ platform/                # mục 4.3: index.ts chọn adapter web | native
+      ├─ platform/                # types, index chọn web adapter; auth-coordinator, google-sign-in, viewport
       ├─ routes/                  # /login, /, /wallets, /reports, /settings
       ├─ components/ui/           # shadcn
       ├─ components/layout/       # AppShell, BottomNav, NavRail, Sidebar, ResponsiveSheet, ThemeProvider
@@ -381,7 +382,7 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 ### Phase 3 — Frontend nền tảng & responsive shell (≈ 2 ngày)
 - [x] **3.1** Vite + React + TanStack Router/Query + Tailwind v4 + `shadcn init`; theme gradient + dark mode. *Nghiệm thu:* build chạy, theme áp dụng. *Review:* PASS; lint/typecheck/build và 304 tests đạt; shadcn CLI init thật, ảnh Playwright sáng ở 390/820/1440 và tối 1440 đã kiểm tra, không tràn ngang/lỗi JS, mở trực tiếp các route đạt.
 - [x] **3.2** `AppShell` responsive: BottomNav (< md) / NavRail (md–lg) / Sidebar (≥ xl); `ResponsiveSheet` (Drawer ↔ Dialog); safe-area. *Nghiệm thu:* screenshot Playwright ở 390, 820, 1440px đều đúng bố cục mục 4.2. *Review:* PASS; lint/typecheck/build và 306 tests đạt; 4 Playwright checks đạt (3 viewport + điện thoại ngang), kiểm tra ảnh sáng/tối, focus trap, Escape/trả focus và reload URL.
-- [ ] **3.3** Lớp `platform/` với adapter web (mục 4.3). *Nghiệm thu:* không file nào ngoài `platform/` gọi `localStorage`, `window.google` hay tạo `<a download>` (kiểm bằng lint rule `no-restricted-globals`/`no-restricted-imports`).
+- [x] **3.3** Lớp `platform/` với adapter web (mục 4.3). *Nghiệm thu:* không file nào ngoài `platform/` gọi `localStorage`, `window.google` hay tạo `<a download>` (kiểm bằng lint rule `no-restricted-globals`/`no-restricted-imports`). *Review:* PASS; lint/typecheck/build và 327 tests đạt, gồm 21 test adapter/lint; cookie-only token, Web Locks, BroadcastChannel không chứa token, Google abort/retry và tải file đã kiểm chứng.
 - [ ] **3.4** `apiClient`: URL từ `VITE_API_URL`, web dùng `credentials: 'include'`, gửi `X-Client`, tự refresh khi 401 rồi retry một lần, map lỗi → toast; phối hợp refresh theo mục 9.1 và giữ `Idempotency-Key` khi retry thao tác tạo. *Nghiệm thu:* nhiều request 401 chỉ phát một refresh trong cùng client; kiểm tra hai tab hết hạn đồng thời; không retry vô hạn khi session bị thu hồi; khóa chống trùng giữ nguyên qua retry.
 - [ ] **3.5** Trang Login (nút Google qua `platform.googleSignIn()`), route guard, màn "Welcome back". *Nghiệm thu:* chưa đăng nhập vào `/` → `/login`; E2E dùng `dev-login`.
 

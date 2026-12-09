@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import { platformBoundaryRule } from './eslint-platform-boundary.mjs';
 
 export default tseslint.config(
   {
@@ -33,6 +34,15 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
+    },
+  },
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/platform/**', 'apps/web/src/**/*.test.{ts,tsx}'],
+    plugins: { platform: { rules: { boundary: platformBoundaryRule } } },
+    rules: {
+      'platform/boundary': 'error',
+      'no-restricted-imports': ['error', { patterns: ['@capacitor/*', '@capgo/*'] }],
     },
   },
   prettier,

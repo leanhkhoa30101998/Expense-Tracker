@@ -149,3 +149,21 @@ Các màn chưa kết nối dữ liệu hiện trạng thái rỗng rõ ràng, k
 Kiểm tra shell bằng `pnpm --filter web test:e2e` (cần `pnpm --filter web exec playwright install chromium`).
 Playwright chụp màn sáng/tối và popup ở 390×844, 820×1180, 1440×900; kiểm tra focus trap,
 Escape, trả focus, reload URL và điện thoại xoay ngang. Ảnh nằm trong `apps/web/test-results/`.
+
+`src/platform/` là nơi dùng API trình duyệt/native: web không đọc hoặc lưu refresh token trong JS,
+`authStorage.getRefreshToken()` luôn trả null và thao tác ghi token bị từ chối; logout thực hiện qua server.
+`authCoordinator.runExclusive()` dùng Web Locks trên cùng origin. Trình duyệt không hỗ trợ Web Locks
+trả lỗi rõ ràng thay vì giả lập bảo đảm đồng bộ nhiều tab. BroadcastChannel chỉ gửi tín hiệu hoàn tất,
+không gửi token; tín hiệu là gợi ý, không tự kích hoạt refresh. Client chờ khoá phải kiểm tra phiên lại
+trong khoá trước khi refresh (task 3.4).
+
+`platform.googleSignIn({ container, clientId, signal })` tải Google Identity Services một lần,
+render nút Google chính thức với popup và trả ID token từ callback ứng với nút đó. Không tự đăng nhập
+hoặc dựa vào One Tap. Component huỷ AbortController khi unmount để dọn nút và bỏ callback cũ;
+lỗi tải SDK cho phép thử lại, popup chưa hoàn tất sau 120 giây trả lỗi có thể thử lại. Client ID
+được truyền từ cấu hình frontend ở bước đăng nhập 3.5. `saveFile` tải Blob và thu hồi object URL;
+haptics web là no-op, `isNative` là false.
+
+ESLint chặn browser storage, `window`/`navigator`/Google API, thuộc tính download (kể cả computed
+và JSX), cùng import Capacitor/Capgo ngoài platform. Test files được phép mock browser; DOM bootstrap
+và focus qua ref của React vẫn dùng được.

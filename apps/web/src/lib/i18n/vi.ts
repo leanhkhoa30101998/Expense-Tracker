@@ -1,4 +1,38 @@
+import { formatVnd } from '@expense-tracker/shared';
+
 export const vi = {
+  weekdays: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
+  previousYear: 'Năm trước',
+  previousMonth: 'Tháng trước',
+  nextMonth: 'Tháng sau',
+  nextYear: 'Năm sau',
+  monthTitle: (month: string) => `Tháng ${Number(month.slice(5, 7))} · ${month.slice(0, 4)}`,
+  dateTitle: (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`,
+  calendarDate: (date: string, expense: string, income: string) =>
+    `Ngày ${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}. Chi ${formatVnd(BigInt(expense))}. Thu ${formatVnd(BigInt(income))}.`,
+  expense: 'Chi',
+  income: 'Thu',
+  totalExpense: 'Tổng chi',
+  totalIncome: 'Tổng thu',
+  totalsForMonth: (month: string) =>
+    `Tổng thu chi tháng ${Number(month.slice(5, 7))}/${month.slice(0, 4)}`,
+  today: 'Hôm nay',
+  loadingCalendar: 'Đang tải lịch thu chi…',
+  updatingCalendar: (month: string) =>
+    `Đang tải tháng ${Number(month.slice(5, 7))}/${month.slice(0, 4)}…`,
+  showingCalendar: (month: string) =>
+    `Đang hiển thị số liệu tháng ${Number(month.slice(5, 7))}/${month.slice(0, 4)}.`,
+  calendarLoadError: 'Chưa thể tải lịch thu chi. Vui lòng thử lại.',
+  calendarLoadErrorFor: (month: string) =>
+    `Chưa thể tải tháng ${Number(month.slice(5, 7))}/${month.slice(0, 4)}. Vui lòng thử lại.`,
+  noActivityInMonth: 'Tháng này chưa có giao dịch.',
+  selectDayGuidance: 'Chọn một ngày trên lịch để xem tổng thu chi trong ngày.',
+  selectedDayTitle: (date: string) =>
+    `Ngày ${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`,
+  selectedDayTotals: 'Tổng thu chi trong ngày',
+  overviewGuidanceTitle: 'Theo dõi nhịp chi tiêu',
+  overviewGuidanceDescription:
+    'Mỗi khoản ghi lại giúp bạn hiểu rõ hơn thói quen tài chính của mình.',
   appName: 'Sổ Chi Tiêu',
   tagline: 'Một chút ghi chép. Thảnh thơi mỗi ngày.',
   personalFinance: 'Tài chính cá nhân',

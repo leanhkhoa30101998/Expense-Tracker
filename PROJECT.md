@@ -145,11 +145,11 @@ expense-tracker/
 │     └─ lib/           # dates, errors, google-verify, tokens (JWT/refresh), test-app (helper test)
 └─ apps/web/
    ├─ index.html, vite.config.ts, components.json, tsconfig.json, playwright.config.ts
-   ├─ e2e/                       # responsive shell, auth phối hợp 2 tab; business flows thêm ở 5.2
+   ├─ e2e/                       # responsive shell, auth 2 tab, calendar states/swipe; business flows thêm ở 5.2
    ├─ capacitor.config.ts         # thêm ở v1.2
    └─ src/
       ├─ main.tsx, router.tsx      # React entrypoint, code-based TanStack routes
-      ├─ platform/                # types, index chọn web adapter; auth-coordinator, google-sign-in, viewport
+      ├─ platform/                # types, index chọn web adapter; auth-coordinator, google-sign-in, viewport, today
       ├─ routes/                  # /login, /, /wallets, /reports, /settings
       ├─ components/ui/           # shadcn
       ├─ components/layout/       # AppShell, BottomNav, NavRail, Sidebar, ResponsiveSheet, ThemeProvider
@@ -387,7 +387,7 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 - [x] **3.5** Trang Login (nút Google qua `platform.googleSignIn()`), route guard, màn "Welcome back". *Nghiệm thu:* chưa đăng nhập vào `/` → `/login`; E2E dùng `dev-login`. *Review:* PASS; lint/typecheck/build và 353 tests đạt; 10 browser checks đạt theo nhóm giữ nguyên rate-limit, gồm dev-cookie API thật ở 3 viewport, guard/returnTo/reload/logout, shell và hai-tab. Ảnh login/tài khoản/loading/lỗi đã kiểm tra. Google SDK được giả lập trong test; đăng nhập Google bằng tài khoản thật chờ cấu hình OAuth thực tế.
 
 ### Phase 4 — Tính năng (≈ 3,5 ngày)
-- [ ] **4.1** `CalendarMonth` + `MonthTotalsBar`. *Nghiệm thu:* đổi tháng giữ data cũ khi tải; vuốt trái/phải đổi tháng trên màn cảm ứng.
+- [x] **4.1** `CalendarMonth` + `MonthTotalsBar`. *Nghiệm thu:* đổi tháng giữ data cũ khi tải; vuốt trái/phải đổi tháng trên màn cảm ứng. *Review:* PASS; lint/typecheck/build và 362 tests đạt; 3 Playwright checks ở 390/820/1440 đạt, gồm tải/lỗi/rỗng, giữ tháng cũ, số tiền lớn, bàn phím và vuốt cảm ứng thật. Kiểm tra ảnh sáng/tối và số liệu qua API local thật; không tràn ngang, vùng chạm ≥ 44px.
 - [ ] **4.2** `DayTransactions`: dưới lịch (điện thoại), cột phải (tablet/máy tính); chạm để sửa, xoá có xác nhận. *Nghiệm thu:* lịch và tổng cập nhật ngay.
 - [ ] **4.3** `TransactionForm` trong `ResponsiveSheet`: tab Chi/Thu, `AmountInput`, `CategoryGrid`, ngày, ví, ghi chú; phím tắt `N`/`Esc` trên máy tính. *Nghiệm thu:* lưu xong invalidate transactions, stats, wallets, reports.
 - [ ] **4.4** Quản lý danh mục (thêm/sửa tên-icon-màu, ẩn, kéo thả bằng `@dnd-kit` — hỗ trợ cả chuột và cảm ứng). *Nghiệm thu:* thứ tự giữ sau reload.

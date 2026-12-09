@@ -13,6 +13,7 @@ export interface Platform {
   readonly isNative: boolean;
   fetch: (input: string, init?: RequestInit) => Promise<Response>;
   createIdempotencyKey: () => string;
+  today: (timezone?: string) => string;
   authStorage: {
     getRefreshToken(): Promise<string | null>;
     setRefreshToken(token: string): Promise<void>;

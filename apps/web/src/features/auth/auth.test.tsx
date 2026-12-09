@@ -100,13 +100,17 @@ describe('authentication UI and guard', () => {
     const request = vitest
       .spyOn(apiClient, 'request')
       .mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 0, 'Network'))
-      .mockResolvedValue(user);
+      .mockImplementation((path) =>
+        Promise.resolve(
+          path.startsWith('/stats/') ? { days: [], totals: { expense: '0', income: '0' } } : user,
+        ),
+      );
     const { router } = await mount('/');
     expect(await screen.findByText(vi.sessionCheckError)).toBeTruthy();
     expect(router.state.location.pathname).toBe('/');
     await userEvent.setup().click(screen.getByRole('button', { name: vi.retry }));
     expect(await screen.findByRole('heading', { name: vi.home, level: 1 })).toBeTruthy();
-    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls.filter((call) => call[0] === '/me')).toHaveLength(2);
     expect(authSession.getSnapshot()).toBe(false);
   });
   it('exchanges a fake official SDK token through the login hook, cleans old cache and restores target', async () => {
@@ -131,7 +135,13 @@ describe('authentication UI and guard', () => {
     const request = vitest
       .spyOn(apiClient, 'request')
       .mockRejectedValueOnce(new ApiError('INVALID_GOOGLE_TOKEN', 401, 'Invalid'))
-      .mockResolvedValue({ user });
+      .mockImplementation((path) =>
+        Promise.resolve(
+          path.startsWith('/stats/')
+            ? { days: [], totals: { expense: '0', income: '0' } }
+            : { user },
+        ),
+      );
     const { router } = await mount('/login');
     const ui = userEvent.setup();
     await ui.click(await screen.findByRole('button', { name: 'Google' }));
@@ -139,7 +149,7 @@ describe('authentication UI and guard', () => {
     await ui.click(screen.getByRole('button', { name: vi.retry }));
     await ui.click(await screen.findByRole('button', { name: 'Google' }));
     expect(await screen.findByRole('heading', { name: vi.home, level: 1 })).toBeTruthy();
-    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls.filter((call) => call[0] === '/auth/google')).toHaveLength(2);
     expect(router.state.location.pathname).toBe('/');
   });
   it('clears pending/user caches and redirects immediately on an expired-session event', async () => {

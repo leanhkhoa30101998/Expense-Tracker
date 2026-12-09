@@ -222,3 +222,29 @@ pnpm --filter web exec playwright test e2e/shell.spec.ts e2e/auth-coordination.s
 Nhóm đầu sử dụng 8 request auth, nhóm sau sử dụng 8; test phối hợp hai tab mock API để chỉ kiểm tra
 Web Locks, không truy cập DB và không tốn request auth của API local. Business E2E đầy đủ sẽ được
 bổ sung ở task 5.2.
+
+## Lịch thu chi
+
+`CalendarMonth` hiển thị tuần từ thứ Hai, ngày cuối tuần màu đỏ và đánh dấu hôm nay theo timezone
+của người dùng qua `platform/today`. Hook cập nhật mốc hôm nay khi lấy lại focus hoặc qua kiểm tra
+định kỳ trong adapter web; backend không suy ra ngày hiện tại. Điều hướng tháng/năm giới hạn từ
+`0001-01` đến `9999-12`; phím mũi tên/Home/End hỗ trợ chọn ngày. Vuốt ngang đủ xa chuyển tháng,
+vuốt dọc vẫn cuộn trang; thao tác vuốt không tự chọn ô ngày bên dưới.
+
+`features/stats/api.ts` dùng key `['stats', 'calendar', { month }]` và giữ dữ liệu tháng trước khi
+đang tải. Mỗi snapshot mang tháng tương ứng: giao diện ghi rõ tháng đang hiển thị và tháng đang tải,
+không gắn tổng cũ vào tiêu đề mới. Lỗi tháng mới giữ snapshot cũ có nhãn và nút thử lại. Chọn ngày
+trong lưới cũ sẽ quay lại tháng đó và huỷ request tháng đang chờ. Lỗi tải đầu tiên chỉ hiện lỗi/thử lại,
+không tự dựng các tổng 0. Tháng đã tải thành công nhưng rỗng vẫn có lịch và tổng 0.
+
+Tổng chi/thu dùng chuỗi số nguyên từ API và format bằng `bigint` của shared; ô ngày dùng số rút gọn,
+có dấu Chi/Thu, nhãn truy cập gồm số tiền đầy đủ. Panel ngày hiện ngày đã chọn và tổng ngày từ lịch;
+danh sách giao dịch chi tiết được làm ở task 4.2. Calendar có vùng chạm tối thiểu 44px, kiểm tra
+ba viewport và touch input thật trong Playwright qua:
+
+```sh
+pnpm --filter web exec playwright test e2e/calendar.spec.ts
+```
+
+Spec lịch mock API/phiên để kiểm tra loading, lỗi, rỗng, snapshot cũ, tiền lớn, dark mode và vuốt;
+không dùng request auth thật và không ảnh hưởng rate-limit của các nhóm E2E đăng nhập.

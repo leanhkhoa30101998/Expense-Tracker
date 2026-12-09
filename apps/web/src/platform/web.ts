@@ -1,9 +1,11 @@
 import { createAuthCoordinator } from './auth-coordinator';
 import { googleSignIn } from './google-sign-in';
+import { todayInTimezone } from './today';
 import { PlatformError, type Platform } from './types';
 
 export const webPlatform: Platform = {
   isNative: false,
+  today: todayInTimezone,
   fetch: (input, init) => globalThis.fetch(input, init),
   createIdempotencyKey: () => crypto.randomUUID(),
   authStorage: {

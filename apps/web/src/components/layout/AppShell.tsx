@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useRef, useState, type MouseEvent } from 'react';
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { Plus, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,13 +8,37 @@ import { NavRail } from './NavRail';
 import { Sidebar } from './Sidebar';
 import { ThemeToggle } from './ThemeProvider';
 import { ResponsiveSheet } from './ResponsiveSheet';
+import { TransactionFormSession, TransactionFormContent } from '@/components/TransactionForm';
+import { useNewEntryShortcut } from '@/platform/keyboard';
 
 export function AppShell() {
   const [open, setOpen] = useState(false);
   const returnFocusRef = useRef<HTMLButtonElement>(null);
+  const generation = useRef(0);
+  const opened = useRef(false);
+  const desktopAdd = useRef<HTMLButtonElement>(null);
+  const [instance, setInstance] = useState(0);
+  const changeOpen = (value: boolean) => {
+    if (opened.current === value) return;
+    opened.current = value;
+    if (value) {
+      generation.current++;
+      setInstance(generation.current);
+    } else generation.current++;
+    setOpen(value);
+  };
+  const shortcut = useCallback(() => {
+    if (opened.current) return;
+    opened.current = true;
+    generation.current++;
+    setInstance(generation.current);
+    returnFocusRef.current = desktopAdd.current;
+    setOpen(true);
+  }, []);
+  useNewEntryShortcut(shortcut);
   const openSheet = (event: MouseEvent<HTMLButtonElement>) => {
     returnFocusRef.current = event.currentTarget;
-    setOpen(true);
+    changeOpen(true);
   };
   const path = useRouterState({ select: (state) => state.location.pathname });
   const title =
@@ -43,7 +67,7 @@ export function AppShell() {
             <Link to="/settings" className="mobile-settings" aria-label={vi.settings}>
               <Settings aria-hidden="true" size={21} />
             </Link>
-            <Button className="desktop-add" onClick={openSheet}>
+            <Button ref={desktopAdd} className="desktop-add" onClick={openSheet}>
               <Plus aria-hidden="true" />
               {vi.addEntry}
             </Button>
@@ -58,18 +82,23 @@ export function AppShell() {
       <Button className="floating-add" aria-label={vi.addEntry} onClick={openSheet}>
         <Plus aria-hidden="true" size={25} />
       </Button>
-      <ResponsiveSheet
-        open={open}
-        onOpenChange={setOpen}
-        returnFocusRef={returnFocusRef}
-        title={vi.addEntry}
-        description={vi.addEntryDescription}
+      <TransactionFormSession
+        key={instance}
+        enabled={open}
+        onSaved={() => {
+          if (generation.current === instance) changeOpen(false);
+        }}
       >
-        <div className="sheet-placeholder">
-          <p>{vi.entryPreparing}</p>
-          <Button onClick={() => setOpen(false)}>{vi.understood}</Button>
-        </div>
-      </ResponsiveSheet>
+        <ResponsiveSheet
+          open={open}
+          onOpenChange={changeOpen}
+          returnFocusRef={returnFocusRef}
+          title={vi.addEntry}
+          description={vi.addEntryDescription}
+        >
+          <TransactionFormContent />
+        </ResponsiveSheet>
+      </TransactionFormSession>
     </div>
   );
 }

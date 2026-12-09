@@ -61,7 +61,9 @@ test('phone landscape keeps sheet controls in view', async ({ page }, testInfo) 
   await page.getByRole('button', { name: vi.addEntry }).filter({ visible: true }).click();
   const dialog = page.getByRole('dialog', { name: vi.addEntry });
   await expect(dialog).toBeVisible();
-  await expect(page.getByRole('button', { name: vi.understood })).toBeInViewport();
+  await page.getByRole('button', { name: vi.saveEntry }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: vi.saveEntry })).toBeInViewport();
+  await page.getByRole('heading', { name: vi.addEntry, exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: vi.close, exact: true })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('sheet-landscape.png'), fullPage: true });

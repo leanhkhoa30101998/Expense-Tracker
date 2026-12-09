@@ -8,6 +8,7 @@ import {
   transactionSchema,
   transactionsResponseSchema,
   type UpdateTransactionInput,
+  type CreateTransactionInput,
 } from '@expense-tracker/shared';
 import { apiClient } from '@/lib/api-client';
 
@@ -54,6 +55,20 @@ export function useDeleteTransaction() {
     mutationFn: (id: string) =>
       apiClient.request(`/transactions/${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        notify: false,
+      }),
+    onSuccess: invalidate,
+  });
+}
+export function useCreateTransaction() {
+  const invalidate = useInvalidateLedger();
+  return useMutation({
+    mutationFn: ({ input, key }: { input: CreateTransactionInput; key: string }) =>
+      apiClient.request('/transactions', {
+        method: 'POST',
+        body: input,
+        headers: { 'Idempotency-Key': key },
+        schema: transactionSchema,
         notify: false,
       }),
     onSuccess: invalidate,

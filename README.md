@@ -255,3 +255,7 @@ Kiểm chứng giao diện danh sách ở ba viewport (mock API, không tiêu th
 ```sh
 pnpm --filter web test:e2e day-transactions.spec.ts
 ```
+
+Form tạo ghi chép dùng `TransactionForm`, `AmountInput` và `CategoryGrid` trong `ResponsiveSheet`. Ngày mặc định lấy lúc mở theo timezone hồ sơ; grid chỉ có danh mục đang hoạt động đúng loại và ví đang hoạt động. AmountInput nhóm hàng nghìn khi gõ, giữ nguyên văn bản sai định dạng để báo lỗi, không chuyển tiền qua Number. Session của form nằm trên popup, giữ bản nháp và Idempotency-Key khi chuyển Drawer/Dialog hoặc lưu lỗi với cùng payload; payload mới hoặc lần tạo thành công kế tiếp có khoá mới. Lưu thành công invalidate transactions/stats/wallets/reports.
+
+Máy tính từ 1280px: phím N mở form, Escape đóng và trả focus về nút thêm. N bị bỏ qua khi đang nhập liệu, có modifier/composition/repeat hoặc đang mở modal; listener nằm trong `platform/keyboard.ts`. Form React state dùng shared createTransactionSchema để tránh thêm thư viện form cho luồng nhỏ. Kiểm tra mock API ba viewport bằng `pnpm --filter web test:e2e transaction-form.spec.ts`; kiểm chứng API thật ở local tách riêng.

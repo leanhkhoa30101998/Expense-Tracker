@@ -1,6 +1,12 @@
 import { formatVnd } from '@expense-tracker/shared';
 
 export const vi = {
+  chooseWallet: 'Chọn ví',
+  noActiveWallets: 'Chưa có ví đang hoạt động',
+  noActiveWalletsDescription: 'Bạn cần một ví đang hoạt động để ghi lại khoản thu hoặc chi.',
+  noCategoriesForType: 'Chưa có danh mục cho loại ghi chép này',
+  createFailed: 'Chưa thể lưu ghi chép. Nội dung được giữ lại để bạn thử lại.',
+  saveEntry: 'Lưu ghi chép',
   editEntry: 'Sửa ghi chép',
   editEntryDescription: 'Cập nhật khoản thu chi của bạn.',
   transactionType: 'Loại giao dịch',

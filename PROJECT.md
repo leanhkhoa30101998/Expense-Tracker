@@ -145,11 +145,11 @@ expense-tracker/
 │     └─ lib/           # dates, errors, google-verify, tokens (JWT/refresh), test-app (helper test)
 └─ apps/web/
    ├─ index.html, vite.config.ts, components.json, tsconfig.json, playwright.config.ts
-   ├─ e2e/                       # responsive shell, auth 2 tab, calendar states/swipe; business flows thêm ở 5.2
+   ├─ e2e/                       # responsive shell, auth 2 tab, calendar/day/form states; business flows thêm ở 5.2
    ├─ capacitor.config.ts         # thêm ở v1.2
    └─ src/
       ├─ main.tsx, router.tsx      # React entrypoint, code-based TanStack routes
-      ├─ platform/                # types, index chọn web adapter; auth-coordinator, google-sign-in, viewport, today
+      ├─ platform/                # types, index chọn web adapter; auth-coordinator, google-sign-in, viewport, today, keyboard
       ├─ routes/                  # /login, /, /wallets, /reports, /settings
       ├─ components/ui/           # shadcn
       ├─ components/layout/       # AppShell, BottomNav, NavRail, Sidebar, ResponsiveSheet, ThemeProvider
@@ -389,7 +389,7 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 ### Phase 4 — Tính năng (≈ 3,5 ngày)
 - [x] **4.1** `CalendarMonth` + `MonthTotalsBar`. *Nghiệm thu:* đổi tháng giữ data cũ khi tải; vuốt trái/phải đổi tháng trên màn cảm ứng. *Review:* PASS; lint/typecheck/build và 362 tests đạt; 3 Playwright checks ở 390/820/1440 đạt, gồm tải/lỗi/rỗng, giữ tháng cũ, số tiền lớn, bàn phím và vuốt cảm ứng thật. Kiểm tra ảnh sáng/tối và số liệu qua API local thật; không tràn ngang, vùng chạm ≥ 44px.
 - [x] **4.2** `DayTransactions`: dưới lịch (điện thoại), cột phải (tablet/máy tính); chạm để sửa, xoá có xác nhận. *Nghiệm thu:* lịch và tổng cập nhật ngay. *Review:* PASS; lint/typecheck/build và 368 tests đạt; 6 Playwright checks lịch/danh sách ở 390/820/1440 đạt (tải/lỗi/rỗng, phân trang/retry, sửa/xoá, trả focus, sáng/tối). API local thật xác nhận sửa tiền/ngày, xoá cập nhật lịch/tổng ngay, giữ tham chiếu đã ẩn và tiền lớn chính xác.
-- [ ] **4.3** `TransactionForm` trong `ResponsiveSheet`: tab Chi/Thu, `AmountInput`, `CategoryGrid`, ngày, ví, ghi chú; phím tắt `N`/`Esc` trên máy tính. *Nghiệm thu:* lưu xong invalidate transactions, stats, wallets, reports.
+- [x] **4.3** `TransactionForm` trong `ResponsiveSheet`: tab Chi/Thu, `AmountInput`, `CategoryGrid`, ngày, ví, ghi chú; phím tắt `N`/`Esc` trên máy tính. *Nghiệm thu:* lưu xong invalidate transactions, stats, wallets, reports. *Review:* PASS; lint/typecheck/build và 376 tests đạt; 13 Playwright checks form/lịch/danh sách/shell đạt ở 390/820/1440, gồm tải/lỗi/rỗng, tiền lớn, retry key, giữ bản nháp qua Drawer/Dialog và phản hồi đến muộn. API local thật xác nhận ngày theo timezone, tạo Chi/Thu chính xác, mất phản hồi sau khi lưu rồi retry không trùng kể cả đổi viewport.
 - [ ] **4.4** Quản lý danh mục (thêm/sửa tên-icon-màu, ẩn, kéo thả bằng `@dnd-kit` — hỗ trợ cả chuột và cảm ứng). *Nghiệm thu:* thứ tự giữ sau reload.
 - [ ] **4.5** Trang Ví: tổng + danh sách; thêm/sửa/ẩn ví, cho sửa số dư ban đầu kể cả khi đã có giao dịch. Trên máy tính hiện dạng lưới thẻ. *Nghiệm thu:* số liệu khớp API, hiển thị được số dư âm; ẩn ví hoặc sửa initialBalance cập nhật ngay danh sách ví, total và số dư trong panel tổng quan.
 - [ ] **4.6** `TransferForm`. *Nghiệm thu:* số dư hai ví cập nhật ngay.

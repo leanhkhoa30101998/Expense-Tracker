@@ -17,9 +17,27 @@ import { createAccessTokens } from './lib/tokens.js';
 import { createAuthRepo } from './modules/auth/auth.repo.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
+import { createCategoriesRepo } from './modules/categories/categories.repo.js';
+import { categoriesRoutes } from './modules/categories/categories.routes.js';
+import { createCategoriesService } from './modules/categories/categories.service.js';
 import { createMeRepo } from './modules/me/me.repo.js';
 import { meRoutes } from './modules/me/me.routes.js';
 import { createMeService } from './modules/me/me.service.js';
+import { createStatsRepo } from './modules/stats/stats.repo.js';
+import { statsRoutes } from './modules/stats/stats.routes.js';
+import { createStatsService } from './modules/stats/stats.service.js';
+import { createWalletsRepo } from './modules/wallets/wallets.repo.js';
+import { walletsRoutes } from './modules/wallets/wallets.routes.js';
+import { createWalletsService } from './modules/wallets/wallets.service.js';
+import { createTransactionsRepo } from './modules/transactions/transactions.repo.js';
+import { createTransactionsService } from './modules/transactions/transactions.service.js';
+import { createTransfersRepo } from './modules/transfers/transfers.repo.js';
+import { transfersRoutes } from './modules/transfers/transfers.routes.js';
+import { createTransfersService } from './modules/transfers/transfers.service.js';
+import { transactionsRoutes } from './modules/transactions/transactions.routes.js';
+import { createReportsRepo } from './modules/reports/reports.repo.js';
+import { createReportsService } from './modules/reports/reports.service.js';
+import { reportsRoutes } from './modules/reports/reports.routes.js';
 import { registerAuth } from './plugins/auth.js';
 import { registerErrorHandler } from './plugins/error-handler.js';
 import { getPrismaClient, type Database } from './plugins/prisma.js';
@@ -104,5 +122,35 @@ export function buildApp(options: AppOptions = {}) {
     service: createMeService(createMeRepo(prisma)),
   });
 
+  typedApp.register(walletsRoutes, {
+    prefix: '/api/v1/wallets',
+    hooks,
+    service: createWalletsService(createWalletsRepo(prisma)),
+  });
+  typedApp.register(categoriesRoutes, {
+    prefix: '/api/v1/categories',
+    hooks,
+    service: createCategoriesService(createCategoriesRepo(prisma)),
+  });
+  typedApp.register(transactionsRoutes, {
+    prefix: '/api/v1/transactions',
+    hooks,
+    service: createTransactionsService(createTransactionsRepo(prisma)),
+  });
+  typedApp.register(transfersRoutes, {
+    prefix: '/api/v1/transfers',
+    hooks,
+    service: createTransfersService(createTransfersRepo(prisma)),
+  });
+  typedApp.register(statsRoutes, {
+    prefix: '/api/v1/stats',
+    hooks,
+    service: createStatsService(createStatsRepo(prisma)),
+  });
+  typedApp.register(reportsRoutes, {
+    prefix: '/api/v1/reports',
+    hooks,
+    service: createReportsService(createReportsRepo(prisma)),
+  });
   return typedApp;
 }

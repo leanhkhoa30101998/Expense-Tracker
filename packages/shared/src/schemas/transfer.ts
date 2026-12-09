@@ -4,6 +4,7 @@ import {
   cursorSchema,
   dateOnlySchema,
   idSchema,
+  idempotencyKeySchema,
   noteSchema,
   pageLimitSchema,
   positiveAmountSchema,
@@ -46,3 +47,7 @@ export const transfersResponseSchema = z.strictObject({
 
 export type Transfer = z.output<typeof transferSchema>;
 export type CreateTransferInput = z.output<typeof createTransferSchema>;
+export type TransferQuery = z.output<typeof transferQuerySchema>;
+export const transferHeadersSchema = z.looseObject({ 'idempotency-key': idempotencyKeySchema });
+export const transferCursorSchema = z.strictObject({ date: dateOnlySchema, id: idSchema });
+export type TransferCursor = z.output<typeof transferCursorSchema>;

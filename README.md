@@ -14,7 +14,7 @@ pnpm build
 ```
 
 Workspace gồm `apps/api`, `apps/web` và `packages/shared`. API Fastify hiện có health endpoint
-`http://127.0.0.1:3001/api/v1/health`; web vẫn là placeholder TypeScript, chờ React/Vite ở task 3.1.
+`http://127.0.0.1:3001/api/v1/health`; web React/Vite chạy tại `http://localhost:5173`.
 `pnpm dev` build shared trước rồi chạy watcher của shared cùng hai app và khởi động API.
 API dev/start dùng Node.js đọc `.env` ở root; biến đã có trong môi trường được ưu tiên hơn file.
 Các lệnh lint/typecheck/test cũng build shared trước để chạy được từ checkout sạch.
@@ -134,3 +134,117 @@ pnpm theo `packageManager` và PostgreSQL 16 service riêng với database `expe
 Credentials trong workflow là giá trị giả dành riêng cho container CI tạm; không đọc `.env`
 hoặc secrets local/production. Sau khi kiểm tra kết nối DB, job chạy lần lượt:
 lint/format → typecheck → migration DB test → test → build. Workflow không deploy và không chạy migration production.
+
+## Giao diện web
+
+Web dùng React 19, TanStack Router/Query, Tailwind CSS v4 và shadcn/ui (Radix Nova).
+Chạy `pnpm --filter web dev` hoặc `pnpm dev`; `pnpm --filter web build` tạo SPA trong
+`apps/web/dist`. Vite đọc biến môi trường từ `.env` ở root. Route chuẩn `/`, `/login`,
+`/wallets`, `/reports`, `/settings` mở trực tiếp và reload được qua Vite. Theme sáng/tối
+được giữ trong React giữa các route trong phiên giao diện. Lớp nền tảng, API client và đăng nhập
+được tích hợp trong các task 3.3–3.5.
+
+AppShell dùng BottomNav + nút thêm trên điện thoại, NavRail trên tablet và Sidebar từ 1280px.
+`ResponsiveSheet` dùng Drawer dưới 768px, Dialog từ 768px; form tính năng chỉ dùng wrapper này.
+Các màn chưa kết nối dữ liệu hiện trạng thái rỗng rõ ràng, không hiển thị số liệu giả.
+Kiểm tra shell bằng `pnpm --filter web test:e2e` (cần API local đang chạy và `pnpm --filter web exec playwright install chromium`; lưu ý rate-limit bên dưới).
+Playwright chụp màn sáng/tối và popup ở 390×844, 820×1180, 1440×900; kiểm tra focus trap,
+Escape, trả focus, reload URL và điện thoại xoay ngang. Ảnh nằm trong `apps/web/test-results/`.
+
+`src/platform/` là nơi dùng API trình duyệt/native: web không đọc hoặc lưu refresh token trong JS,
+`authStorage.getRefreshToken()` luôn trả null và thao tác ghi token bị từ chối; logout thực hiện qua server.
+`authCoordinator.runExclusive()` dùng Web Locks trên cùng origin. Trình duyệt không hỗ trợ Web Locks
+trả lỗi rõ ràng thay vì giả lập bảo đảm đồng bộ nhiều tab. BroadcastChannel chỉ gửi tín hiệu hoàn tất,
+không gửi token; tín hiệu là gợi ý, không tự kích hoạt refresh. Client chờ khoá phải kiểm tra phiên lại
+trong khoá trước khi refresh (task 3.4).
+
+`platform.googleSignIn({ container, clientId, signal })` tải Google Identity Services một lần,
+render nút Google chính thức với popup và trả ID token từ callback ứng với nút đó. Không tự đăng nhập
+hoặc dựa vào One Tap. Component huỷ AbortController khi unmount để dọn nút và bỏ callback cũ;
+lỗi tải SDK cho phép thử lại, popup chưa hoàn tất sau 120 giây trả lỗi có thể thử lại. Client ID
+được truyền từ cấu hình frontend ở bước đăng nhập 3.5. `saveFile` tải Blob và thu hồi object URL;
+haptics web là no-op, `isNative` là false.
+
+ESLint chặn browser storage, `window`/`navigator`/Google API, thuộc tính download (kể cả computed
+và JSX), cùng import Capacitor/Capgo ngoài platform. Test files được phép mock browser; DOM bootstrap
+và focus qua ref của React vẫn dùng được.
+
+API client JSON dùng `VITE_API_URL` tuyệt đối, ví dụ `http://localhost:3001/api/v1`.
+Dev mặc định URL này khi chưa có `.env`; build production yêu cầu cấu hình URL rõ ràng và từ chối
+URL tương đối, có credentials/query/fragment. CI chỉ dùng URL localhost cho bước build, không deploy.
+`VITE_GOOGLE_CLIENT_ID` là ID công khai, có thể để trống khi kiểm tra local bằng dev-login.
+
+`apiClient.request(path, { method, body, schema, headers, signal, notify })` gửi cookie, `X-Client: web`
+và JSON body. Mỗi thao tác POST giao dịch/chuyển tiền tạo một Idempotency-Key nếu caller chưa truyền;
+retry giữ nguyên key và chuỗi body. Request không được thoát khỏi origin/base path API đã cấu hình.
+401 được gom về một recovery trong cùng client; trong Web Lock client kiểm tra `/me` trước, chỉ gọi
+`/auth/refresh` nếu phiên vẫn 401, sau đó retry request gốc đúng một lần. Auth endpoints không tự refresh.
+TanStack Query không retry lỗi 401 hoặc abort. `authSession` thông báo hết phiên một lần, khôi phục sau
+đăng nhập thành công; lỗi mạng/503 không tự kết luận phiên đã hết hạn.
+
+Mỗi lần fetch và đọc JSON có timeout 15 giây; recovery/đợi khoá tối đa 45 giây. Abort của một caller
+không huỷ refresh chung mà caller khác đang cần. `ApiError` giữ status/code/details từ contract lỗi
+shared, thông báo an toàn bằng ToastRegion tiếng Việt; dùng `notify: false` cho kiểm tra phiên yên lặng.
+Playwright `auth-coordination.spec.ts` mở hai tab thật, giữ refresh đến khi cả hai nhận 401 đầu tiên,
+kiểm chứng chỉ một refresh và hai request đều retry thành công nhờ Web Locks.
+
+## Đăng nhập giao diện và kiểm tra local
+
+Các route `/`, `/wallets`, `/reports`, `/settings` kiểm tra `/me` trước khi hiển thị. Khi phiên
+hết hạn, client huỷ query đang chạy, xoá toàn bộ cache người dùng và chuyển về `/login`; đường dẫn
+trở lại chỉ nhận bốn route nội bộ này. Lỗi mạng giữ màn thử lại, không tự coi là đăng xuất.
+Trang Cài đặt hiển thị tên/email của user thật và nút đăng xuất; lỗi đăng xuất cho phép thử lại.
+
+Để dùng nút Google thật, cấu hình `VITE_GOOGLE_CLIENT_ID` bằng ID OAuth công khai đã có,
+thêm đúng origin local của web vào cấu hình Google và để `GOOGLE_CLIENT_IDS` của API chứa ID đó.
+Nút Google chính thức mở popup; server xác minh ID token trước khi cấp cookie. Thiếu cấu hình
+hoặc lỗi tải SDK hiện thông báo có thể thử lại, không có nút dev-login trong giao diện sản phẩm.
+Test React dùng SDK giả để kiểm chứng callback, trao đổi token, retry và điều hướng; đây không phải
+bằng chứng đăng nhập với tài khoản Google thật. Cần kiểm tra thủ công bước nhấn nút Google và
+đăng nhập bằng tài khoản được cho phép khi có cấu hình thực tế.
+
+Playwright local dùng API thật và `/auth/dev-login` để tạo cookie thông qua request fixture,
+sau đó kiểm tra guard, reload URL, shell và đăng xuất. Dùng DB dev riêng (không dùng DB `*_test`
+đang bị các test tích hợp truncate). Chạy API với `WEB_ORIGIN=http://127.0.0.1:5173`; chạy Vite với
+`VITE_API_URL=http://127.0.0.1:3001/api/v1`. Các test dùng origin này để cookie và CSRF khớp nhau.
+
+Giới hạn auth vẫn là 10 request/phút. Khi chạy toàn suite nhiều viewport, cần chia nhóm và đợi hết
+cửa sổ rate-limit hoặc khởi động lại riêng API local giữa nhóm; không giảm giới hạn trong ứng dụng.
+Các lệnh nghiệm thu được chia như sau, với API local mới khởi động trước mỗi nhóm:
+
+```sh
+pnpm --filter web exec playwright test e2e/login.spec.ts --project=phone --project=tablet
+# Đợi hết cửa sổ rate-limit hoặc khởi động lại API local, rồi:
+pnpm --filter web exec playwright test e2e/login.spec.ts --project=desktop
+pnpm --filter web exec playwright test e2e/shell.spec.ts e2e/auth-coordination.spec.ts
+```
+
+Nhóm đầu sử dụng 8 request auth, nhóm sau sử dụng 8; test phối hợp hai tab mock API để chỉ kiểm tra
+Web Locks, không truy cập DB và không tốn request auth của API local. Business E2E đầy đủ sẽ được
+bổ sung ở task 5.2.
+
+## Lịch thu chi
+
+`CalendarMonth` hiển thị tuần từ thứ Hai, ngày cuối tuần màu đỏ và đánh dấu hôm nay theo timezone
+của người dùng qua `platform/today`. Hook cập nhật mốc hôm nay khi lấy lại focus hoặc qua kiểm tra
+định kỳ trong adapter web; backend không suy ra ngày hiện tại. Điều hướng tháng/năm giới hạn từ
+`0001-01` đến `9999-12`; phím mũi tên/Home/End hỗ trợ chọn ngày. Vuốt ngang đủ xa chuyển tháng,
+vuốt dọc vẫn cuộn trang; thao tác vuốt không tự chọn ô ngày bên dưới.
+
+`features/stats/api.ts` dùng key `['stats', 'calendar', { month }]` và giữ dữ liệu tháng trước khi
+đang tải. Mỗi snapshot mang tháng tương ứng: giao diện ghi rõ tháng đang hiển thị và tháng đang tải,
+không gắn tổng cũ vào tiêu đề mới. Lỗi tháng mới giữ snapshot cũ có nhãn và nút thử lại. Chọn ngày
+trong lưới cũ sẽ quay lại tháng đó và huỷ request tháng đang chờ. Lỗi tải đầu tiên chỉ hiện lỗi/thử lại,
+không tự dựng các tổng 0. Tháng đã tải thành công nhưng rỗng vẫn có lịch và tổng 0.
+
+Tổng chi/thu dùng chuỗi số nguyên từ API và format bằng `bigint` của shared; ô ngày dùng số rút gọn,
+có dấu Chi/Thu, nhãn truy cập gồm số tiền đầy đủ. Panel ngày hiện ngày đã chọn và tổng ngày từ lịch;
+danh sách giao dịch chi tiết được làm ở task 4.2. Calendar có vùng chạm tối thiểu 44px, kiểm tra
+ba viewport và touch input thật trong Playwright qua:
+
+```sh
+pnpm --filter web exec playwright test e2e/calendar.spec.ts
+```
+
+Spec lịch mock API/phiên để kiểm tra loading, lỗi, rỗng, snapshot cũ, tiền lớn, dark mode và vuốt;
+không dùng request auth thật và không ảnh hưởng rate-limit của các nhóm E2E đăng nhập.

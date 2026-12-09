@@ -1,0 +1,75 @@
+import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
+import { Foundation } from '@/components/layout/Foundation';
+import { AppShell } from '@/components/layout/AppShell';
+import { ThemeProvider } from '@/components/layout/ThemeProvider';
+import { Login } from '@/routes/Login';
+import { Settings } from '@/routes/Settings';
+import { AuthGate } from '@/features/auth/AuthGate';
+import { AuthSessionBoundary } from '@/features/auth/AuthSessionBoundary';
+import { safeReturnTo } from '@/features/auth/return-to';
+import { Journal } from '@/routes/Journal';
+import { Placeholder } from '@/routes/Placeholder';
+import { vi } from '@/lib/i18n/vi';
+
+const rootRoute = createRootRoute({
+  component: () => (
+    <ThemeProvider>
+      <AuthSessionBoundary>
+        <Outlet />
+      </AuthSessionBoundary>
+    </ThemeProvider>
+  ),
+  notFoundComponent: () => (
+    <section className="empty-page">
+      <h1>{vi.notFound}</h1>
+      <Link to="/">{vi.backHome}</Link>
+    </section>
+  ),
+});
+const appRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: '_app',
+  component: () => (
+    <AuthGate>
+      <AppShell />
+    </AuthGate>
+  ),
+});
+const publicRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: '_public',
+  component: Foundation,
+});
+const indexRoute = createRoute({ getParentRoute: () => appRoute, path: '/', component: Journal });
+const loginRoute = createRoute({
+  getParentRoute: () => publicRoute,
+  path: '/login',
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string } =>
+    search.returnTo === undefined ? {} : { returnTo: safeReturnTo(search.returnTo) },
+  component: Login,
+});
+const walletsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/wallets',
+  component: () => <Placeholder title={vi.emptyWallets} description={vi.emptyWalletsDescription} />,
+});
+const reportsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/reports',
+  component: () => <Placeholder title={vi.emptyReports} description={vi.emptyReportsDescription} />,
+});
+const settingsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/settings',
+  component: Settings,
+});
+export const routeTree = rootRoute.addChildren([
+  appRoute.addChildren([indexRoute, walletsRoute, reportsRoute, settingsRoute]),
+  publicRoute.addChildren([loginRoute]),
+]);
+export const router = createRouter({ routeTree, defaultPreload: 'intent' });
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}

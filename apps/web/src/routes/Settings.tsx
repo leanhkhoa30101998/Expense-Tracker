@@ -1,0 +1,52 @@
+import { LogOut, UserRound } from 'lucide-react';
+import { useMe, useLogout } from '@/features/auth/api';
+import { profileInitials } from '@/features/auth/profile';
+import { ThemeToggle } from '@/components/layout/ThemeProvider';
+import { Button } from '@/components/ui/button';
+import { vi } from '@/lib/i18n/vi';
+
+export function Settings() {
+  const { data: user } = useMe();
+  const logout = useLogout();
+  return (
+    <div className="settings-page">
+      <section className="settings-card">
+        <div className="settings-profile">
+          <span className="settings-avatar">
+            {user ? profileInitials(user.name) : <UserRound aria-hidden="true" />}
+          </span>
+          <div>
+            <h2>{user?.name ?? vi.personalNotebook}</h2>
+            <p>{user?.email}</p>
+          </div>
+        </div>
+        <p className="settings-note">{vi.privateNote}</p>
+      </section>
+      <section className="settings-card settings-theme">
+        <div>
+          <h2>{vi.appearance}</h2>
+          <p>{vi.settingsDescription}</p>
+        </div>
+        <ThemeToggle />
+      </section>
+      <section className="settings-card">
+        <h2>{vi.session}</h2>
+        <p>{vi.logoutDescription}</p>
+        <Button
+          variant="outline"
+          className="logout-button"
+          disabled={logout.isPending}
+          onClick={() => logout.mutate()}
+        >
+          <LogOut aria-hidden="true" size={18} />
+          {logout.isPending ? vi.signingOut : vi.logout}
+        </Button>
+        {logout.isError && (
+          <p className="settings-error" role="alert">
+            {vi.logoutFailed}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}

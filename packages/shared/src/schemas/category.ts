@@ -47,3 +47,5 @@ export const categorySchema = z.strictObject({
 export type Category = z.output<typeof categorySchema>;
 export type CreateCategoryInput = z.output<typeof createCategorySchema>;
 export type UpdateCategoryInput = z.output<typeof updateCategorySchema>;
+export const categoriesResponseSchema = z.strictObject({ categories: z.array(categorySchema) });
+export type CategoryOrderInput = z.output<typeof categoryOrderSchema>;

@@ -33,6 +33,9 @@ export const positiveAmountSchema = z
   }, 'Số tiền phải là chuỗi số nguyên dương trong giới hạn lưu trữ.');
 
 export const idParamsSchema = z.strictObject({ id: idSchema });
+export const apiErrorResponseSchema = z.object({
+  error: z.object({ code: z.string(), message: z.string(), details: z.unknown().optional() }),
+});
 export const idempotencyKeySchema = z
   .string()
   .min(1)

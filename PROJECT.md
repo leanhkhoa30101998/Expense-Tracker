@@ -126,6 +126,7 @@ Tính năng chỉ gọi các interface này, không gọi thẳng `window`, `loc
 expense-tracker/
 ├─ .github/workflows/ci.yml
 ├─ CLAUDE.md / AGENTS.md (symlink) / PROJECT.md / README.md
+├─ eslint.config.mjs, eslint-platform-boundary.mjs, eslint-platform-boundary.d.mts
 ├─ docker-compose.yml, package.json, pnpm-workspace.yaml, .env.example
 ├─ packages/shared/src/
 │  ├─ schemas/          # zod: auth, wallet, category, transaction, transfer, stats, report
@@ -143,15 +144,18 @@ expense-tracker/
 │     │   auth, me, wallets, categories, transactions, transfers, stats, reports, export
 │     └─ lib/           # dates, errors, google-verify, tokens (JWT/refresh), test-app (helper test)
 └─ apps/web/
+   ├─ index.html, vite.config.ts, components.json, tsconfig.json, playwright.config.ts
+   ├─ e2e/                       # responsive shell, auth 2 tab, calendar states/swipe; business flows thêm ở 5.2
    ├─ capacitor.config.ts         # thêm ở v1.2
    └─ src/
-      ├─ platform/                # mục 4.3: index.ts chọn adapter web | native
+      ├─ main.tsx, router.tsx      # React entrypoint, code-based TanStack routes
+      ├─ platform/                # types, index chọn web adapter; auth-coordinator, google-sign-in, viewport, today
       ├─ routes/                  # /login, /, /wallets, /reports, /settings
       ├─ components/ui/           # shadcn
-      ├─ components/layout/       # AppShell, BottomNav, NavRail, Sidebar, ResponsiveSheet
+      ├─ components/layout/       # AppShell, BottomNav, NavRail, Sidebar, ResponsiveSheet, ThemeProvider
       ├─ components/              # CalendarMonth, MonthTotalsBar, DayTransactions, TransactionForm, CategoryGrid, AmountInput, WalletList, TransferForm, ReportChart
-      ├─ features/<name>/api.ts   # hook TanStack Query
-      ├─ lib/                     # apiClient, format, queryClient, i18n/vi.ts
+      ├─ features/<name>/api.ts   # hook TanStack Query; auth có AuthGate/AuthSessionBoundary/profile/return-to
+      ├─ lib/                     # api-client, auth-session, env, toast, query-client, i18n/vi.ts
       └─ styles/
 ```
 
@@ -312,18 +316,18 @@ Mọi route trừ `/health` và `/auth/*` yêu cầu đăng nhập và lọc the
 | POST | `/auth/dev-login` | **Chỉ khi `NODE_ENV` là `development`/`test`** (production: 404) — body tuỳ chọn `{ email?, name? }`, đăng nhập/seed user giả, dùng cho test và E2E; trả như `/auth/google` |
 | GET / PATCH | `/me` | Thông tin user (tên, avatar, timezone) |
 | GET / DELETE | `/me/sessions`, `/me/sessions/:id` | `{ sessions }` các phiên đang hiệu lực, có `isCurrent` / đăng xuất từng thiết bị (gắn `revokedAt`, 204; phiên của người khác → 404) |
-| GET / POST | `/wallets` | Danh sách ví đang hoạt động kèm `balance` + `total` (chỉ cộng ví đang hoạt động, có thể âm) / tạo ví |
-| PATCH / DELETE | `/wallets/:id` | Sửa (gồm `initialBalance` dù đã có giao dịch) / ẩn (archive) |
-| GET / POST | `/categories?type=EXPENSE` | Danh sách / tạo |
-| PATCH / DELETE | `/categories/:id` | Sửa / ẩn |
-| PUT | `/categories/order` | `[{ id, sortOrder }]` |
-| GET | `/transactions?from&to&walletId&categoryId&type&q&cursor&limit` | Danh sách, phân trang cursor |
-| POST / PATCH / DELETE | `/transactions`, `/transactions/:id` | Tạo / sửa / xoá mềm |
-| GET / POST / DELETE | `/transfers`, `/transfers/:id` | Lịch sử / tạo / huỷ |
+| GET / POST | `/wallets` | 200: `{ wallets, total }` ví đang hoạt động kèm `balance` (total chỉ cộng ví đang hoạt động, có thể âm) / 201: ví vừa tạo |
+| PATCH / DELETE | `/wallets/:id` | 200: ví sau khi sửa (gồm `initialBalance` dù đã có giao dịch) / 204: ẩn (archive), kể cả xoá lặp lại |
+| GET / POST | `/categories?type=EXPENSE` | 200: `{ categories }` đang hoạt động, lọc type tuỳ chọn / 201: danh mục vừa tạo |
+| PATCH / DELETE | `/categories/:id` | 200: danh mục sau sửa / 204: ẩn, kể cả xoá lặp lại |
+| PUT | `/categories/order` | `[{ id, sortOrder }]`, cập nhật nguyên tử một phần danh sách; 204 |
+| GET | `/transactions?from&to&walletId&categoryId&type&cursor&limit` | 200: `{ transactions, nextCursor }`, phân trang cursor |
+| POST / PATCH / DELETE | `/transactions`, `/transactions/:id` | 201: tạo (bắt buộc `Idempotency-Key`) / 200: sửa / 204: xoá mềm, kể cả xoá lặp |
+| GET / POST / DELETE | `/transfers`, `/transfers/:id` | 200: `{ transfers, nextCursor }` lịch sử / 201: tạo (bắt buộc `Idempotency-Key`) / 204: huỷ mềm, kể cả huỷ lặp |
 | GET | `/stats/calendar?month=2026-12` | `{ days: [{ date, expense, income }], totals: { expense, income } }` |
-| GET | `/stats/overview?month=2026-12` | Panel máy tính: tổng tháng, so với tháng trước, top 5 danh mục, số dư ví |
-| GET | `/reports/by-category?type&year&month?` | Cho biểu đồ tròn; bỏ `month` = cả năm |
-| GET | `/reports/monthly?type&year` | 12 cột cho biểu đồ cột |
+| GET | `/stats/overview?month=2026-12` | 200: `{ totals, previousTotals, topCategories, wallets, total }` |
+| GET | `/reports/by-category?type&year&month?` | 200: `{ categories: [{ category, amount }], total }`; bỏ `month` = cả năm |
+| GET | `/reports/monthly?type&year` | 200: `{ months: [{ month, amount }], total }`, đủ 12 tháng |
 | GET | `/export.csv?from&to` | v1.1 — CSV UTF-8 BOM |
 
 Lỗi thống nhất: `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "details": {...} } }` với HTTP status đúng.
@@ -333,6 +337,13 @@ Contract dùng chung được khai báo tại `packages/shared/src/schemas/`:
 - Tiền JSON là chuỗi số nguyên chuẩn: không dấu `+`, số 0 ở đầu, khoảng trắng, dấu phân nhóm/thập phân hoặc `-0`. Amount ghi DB phải > 0 và ≤ `9223372036854775807`; initialBalance trong signed BIGINT. Số dư/tổng hợp trả về có thể vượt giới hạn một cột BIGINT nên dùng schema chuỗi số nguyên không giới hạn 64 bit.
 - Ngày là `YYYY-MM-DD` thực, năm `0001`–`9999`; tháng lịch là `YYYY-MM`. Timestamp tạo/sửa/ẩn/xoá là ISO UTC (hoặc null cho flag chưa có). Bộ lọc `from`/`to` bao gồm hai đầu; phân trang mặc định 50, tối đa 100. Report query `year`/`month` từ HTTP được parse sang số, bỏ month là cả năm. `q` thuộc v1.1, chưa nhận ở schema v1.0.
 - Danh sách ví trả `{ wallets, total }`; giao dịch trả `{ transactions, nextCursor }`; chuyển tiền trả `{ transfers, nextCursor }`. Giao dịch chứa `wallet` và `category`, chuyển tiền chứa `fromWallet`/`toWallet` để giữ thông tin tham chiếu đã ẩn trong lịch sử; DTO không lộ ownerId, Google/Apple ID hoặc refresh token hash.
+- Ví sắp xếp theo `sortOrder`, `createdAt`, `id` tăng dần; danh sách rỗng trả `wallets: []`, `total: "0"`. Tạo/sửa trùng tên ví cùng người dùng trả 409 `WALLET_NAME_CONFLICT` (tên của ví đã ẩn vẫn được giữ theo unique key). Sửa ví đã ẩn hoặc sửa/xoá ID không tồn tại hay thuộc người khác trả 404 `NOT_FOUND`.
+- Danh mục sắp xếp theo `sortOrder`, `id` tăng dần. Trùng tên cùng người dùng và loại trả 409 `CATEGORY_NAME_CONFLICT`, kể cả tên đã ẩn; đổi loại danh mục đã có giao dịch (kể cả đã xoá) trả 422 `CATEGORY_TYPE_IN_USE`. Sắp xếp có ID không tồn tại/người khác trả 404; có danh mục của mình đã ẩn trả 422 `CATEGORY_ARCHIVED`; không cập nhật bất kỳ thứ tự nào khi danh sách không hợp lệ.
+- Giao dịch sắp xếp `occurredOn DESC, id DESC`; cursor là base64url JSON `{ date, id }` của ranh giới trang và được kiểm tra ID thuộc người dùng, vẫn dùng được sau khi giao dịch ranh giới bị xoá mềm. Cursor sai định dạng trả 400 `INVALID_CURSOR`; ID bộ lọc/cursor không thuộc người dùng trả 404. Lọc ví/danh mục đã ẩn vẫn đọc lịch sử. Tham chiếu mới đã ẩn trả 422 `REFERENCE_ARCHIVED`, loại danh mục không khớp trả 422 `CATEGORY_TYPE_MISMATCH`.
+- Chống ghi trùng giao dịch dùng khoá advisory theo `(ownerId, operation, key)` trong DB transaction, lưu kết quả cùng giao dịch. Hash dùng payload có thứ tự trường cố định, note bỏ qua được chuẩn hoá thành null; replay giữ nguyên phản hồi 201 ban đầu kể cả khi giao dịch đã sửa/xoá hoặc ví/danh mục đã ẩn. Không lưu kết quả lỗi validation/nghiệp vụ.
+- Chuyển tiền lọc `from`, `to` (gồm hai đầu), `walletId` (nguồn hoặc đích), phân trang `limit`/`cursor` theo `occurredOn DESC, id DESC`; cursor base64url `{ date, id }` được kiểm tra sở hữu, vẫn dùng sau huỷ mềm. Ví đã ẩn vẫn có trong lịch sử. ID ví/chuyển tiền/cursor không thuộc người dùng trả 404; hai ví trùng nhau trả 422 `SAME_WALLET`, ví đã ẩn trả 422 `REFERENCE_ARCHIVED`. Kiểm tra quyền sở hữu trước các lỗi nghiệp vụ. POST dùng cùng cơ chế advisory lock/chuẩn hoá hash như giao dịch nhưng operation riêng; replay giữ phản hồi 201 cũ sau huỷ/ẩn ví. Hai ví khoá FOR SHARE theo ID tăng dần trong DB transaction; không chặn số dư âm.
+- Thống kê lịch chỉ trả ngày có giao dịch chưa xoá, ngày tăng dần; tháng rỗng trả `days: []` và tổng 0. Thu/Chi giữ lịch sử của ví/danh mục đã ẩn, không tính chuyển tiền. Overview trả tổng tháng đang chọn và tháng liền trước; `0001-01` có previousTotals bằng 0. Top 5 danh mục Chi gồm `{ category, amount }`, giảm dần theo tổng số tiền và ID tăng dần khi bằng nhau, kể cả danh mục đã ẩn. `wallets`/`total` là số dư hiện tại của ví đang hoạt động, cùng contract `/wallets`, không phải số dư chốt tháng; các truy vấn overview đọc cùng snapshot Repeatable Read. Tiền tổng hợp bằng SQL NUMERIC để không tràn BIGINT.
+- Báo cáo danh mục gồm các danh mục có giao dịch chưa xoá trong tháng/năm đã chọn, sắp tổng số tiền giảm dần rồi ID tăng dần; không có dữ liệu trả `categories: []`, `total: "0"`. Báo cáo tháng luôn trả 12 mục từ tháng 1 đến 12, tháng không có dữ liệu có amount 0. Cả hai lọc Thu/Chi theo `type`, giữ giao dịch của ví/danh mục đã ẩn, không tính chuyển tiền; tổng và các nhóm được tính bằng SQL NUMERIC trong một truy vấn nên không tràn BIGINT và cùng snapshot.
 - Shared schema kiểm tra hình dạng/kiểu/giới hạn; các quy tắc cùng ví, quyền sở hữu, danh mục sai loại và mục đã ẩn do service xử lý theo HTTP status đã chốt (cùng ví → 422, ID người khác → 404).
 - `parseVnd` nhận chữ số hoặc nhóm nghìn bằng dấu chấm, có thể kèm dấu âm và hậu tố ₫/đ/VND; không nhận dấu phẩy, số mũ hoặc nhóm sai. `formatVndShort` chỉ phục vụ hiển thị, làm tròn một chữ số thập phân bằng bigint (nửa đơn vị làm tròn ra xa 0), dùng k/tr/tỷ và nâng 1000k thành 1tr; không dùng kết quả rút gọn để lưu/tính tiền.
 
@@ -361,22 +372,22 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 - [x] **1.4** Plugin auth: đọc access token từ cookie **hoặc** header Bearer; `POST /auth/google` (verify ID token, upsert user, seed lần đầu, tạo Session); `refresh` xoay vòng nguyên tử; `logout`; `dev-login` chỉ ở dev/test; `GET /me`, sessions; CSRF theo mục 9.1. Rate-limit 10 req/phút cho `/auth/*`. *Nghiệm thu:* test với verifier Google được mock: user mới được seed đúng; hai refresh đồng thời chỉ một request thành công; refresh cũ bị từ chối; access token của session đã thu hồi bị từ chối ngay; Origin sai bị chặn kể cả khi gửi `X-Client: native`; luồng web (cookie) và native (JSON + Bearer) đều chạy; `dev-login` trả 404 khi `NODE_ENV=production`. *Review:* PASS; 209 tests (55 mới cho auth/me/Google verifier) trên DB test thật; test refresh đồng thời dùng khóa dòng DB và đã kiểm chứng fail với bản đọc-rồi-ghi; lint/typecheck đạt.
 
 ### Phase 2 — Backend nghiệp vụ (≈ 2,5 ngày)
-- [ ] **2.1** Wallets CRUD + số dư bằng SQL + total; xoá mềm theo mục 8.1 và quy tắc số dư mục 8.3. *Nghiệm thu:* số dư đúng sau chuỗi thu/chi/chuyển, kể cả số dư âm; ví đã ẩn không còn trong danh sách/bộ chọn và không tính vào total; lịch sử liên quan vẫn còn; DELETE lặp lại trả 204; sửa initialBalance sau khi có giao dịch làm balance/total đổi đúng chênh lệch, không thay đổi giao dịch hoặc tổng Thu/Chi.
-- [ ] **2.2** Categories CRUD + ẩn + sắp xếp. *Nghiệm thu:* DELETE danh mục đã có giao dịch trả 204 và gắn `archivedAt`; danh mục không còn trong danh sách/bộ chọn, lịch sử và tổng Thu/Chi giữ nguyên; từ chối ID người khác cả khi sắp xếp.
-- [ ] **2.3** Transactions CRUD, bộ lọc, phân trang cursor, xoá mềm; kiểm tra tham chiếu theo mục 8.1 và chống trùng theo mục 8.2. *Nghiệm thu:* ID giao dịch/ví/danh mục của user khác trả 404 cả khi tạo/sửa; danh mục sai loại hoặc tham chiếu mới đã ẩn trả 422; khoản chi vượt số dư vẫn thành công và số dư âm đúng; amount bằng 0 hoặc âm bị từ chối; hai request tạo đồng thời cùng khóa chỉ sinh một giao dịch; retry trả kết quả cũ, đổi payload cùng khóa trả 409.
-- [ ] **2.4** Transfers trong `prisma.$transaction`, kiểm tra quyền sở hữu hai ví và chống trùng. *Nghiệm thu:* cùng ví → 422; ví người khác → 404; ví đã ẩn → 422; chuyển vượt số dư hoặc từ ví đã âm vẫn thành công, số dư hai ví đúng và total không đổi; amount bằng 0 hoặc âm bị từ chối; hai request đồng thời cùng khóa chỉ chuyển một lần; huỷ chuyển tiền khôi phục đúng số dư.
-- [ ] **2.5** `GET /stats/calendar`, `GET /stats/overview`. *Nghiệm thu:* giao dịch ngày cuối tháng không lẫn sang tháng sau.
-- [ ] **2.6** `GET /reports/by-category`, `GET /reports/monthly`. *Nghiệm thu:* tổng biểu đồ tròn = tổng tháng của `/stats/calendar`.
+- [x] **2.1** Wallets CRUD + số dư bằng SQL + total; xoá mềm theo mục 8.1 và quy tắc số dư mục 8.3. *Nghiệm thu:* số dư đúng sau chuỗi thu/chi/chuyển, kể cả số dư âm; ví đã ẩn không còn trong danh sách/bộ chọn và không tính vào total; lịch sử liên quan vẫn còn; DELETE lặp lại trả 204; sửa initialBalance sau khi có giao dịch làm balance/total đổi đúng chênh lệch, không thay đổi giao dịch hoặc tổng Thu/Chi. *Review:* PASS; 229 tests (20 mới cho wallets) trên PostgreSQL 16 test riêng, lint/typecheck đạt; kiểm chứng số dư âm, tổng vượt BIGINT, archive giữ lịch sử, DELETE lặp, cô lập người dùng và PATCH/archive đồng thời.
+- [x] **2.2** Categories CRUD + ẩn + sắp xếp. *Nghiệm thu:* DELETE danh mục đã có giao dịch trả 204 và gắn `archivedAt`; danh mục không còn trong danh sách/bộ chọn, lịch sử và tổng Thu/Chi giữ nguyên; từ chối ID người khác cả khi sắp xếp. *Review:* PASS; lint/typecheck và 252 tests đạt trên PostgreSQL 16 test riêng, gồm 23 test danh mục: giữ lịch sử/tổng khi ẩn, chặn đổi loại đã dùng, cô lập người dùng, rollback sắp xếp và yêu cầu đồng thời.
+- [x] **2.3** Transactions CRUD, bộ lọc, phân trang cursor, xoá mềm; kiểm tra tham chiếu theo mục 8.1 và chống trùng theo mục 8.2. *Nghiệm thu:* ID giao dịch/ví/danh mục của user khác trả 404 cả khi tạo/sửa; danh mục sai loại hoặc tham chiếu mới đã ẩn trả 422; khoản chi vượt số dư vẫn thành công và số dư âm đúng; amount bằng 0 hoặc âm bị từ chối; hai request tạo đồng thời cùng khóa chỉ sinh một giao dịch; retry trả kết quả cũ, đổi payload cùng khóa trả 409. *Review:* PASS; lint/typecheck và 268 tests đạt trên PostgreSQL 16 test riêng, gồm 16 test giao dịch; kiểm chứng cursor, quyền sở hữu, tham chiếu ẩn, số dư âm, replay sau sửa/xoá và đồng thời bằng quan sát khóa DB thực tế.
+- [x] **2.4** Transfers trong `prisma.$transaction`, kiểm tra quyền sở hữu hai ví và chống trùng. *Nghiệm thu:* cùng ví → 422; ví người khác → 404; ví đã ẩn → 422; chuyển vượt số dư hoặc từ ví đã âm vẫn thành công, số dư hai ví đúng và total không đổi; amount bằng 0 hoặc âm bị từ chối; hai request đồng thời cùng khóa chỉ chuyển một lần; huỷ chuyển tiền khôi phục đúng số dư. *Review:* PASS; lint/typecheck và 283 tests đạt trên PostgreSQL 16 test riêng, gồm 15 test chuyển tiền: số dư âm, bảo toàn total, huỷ khôi phục, cô lập dữ liệu, cursor, replay và đồng thời được kiểm chứng bằng khóa DB thực tế.
+- [x] **2.5** `GET /stats/calendar`, `GET /stats/overview`. *Nghiệm thu:* giao dịch ngày cuối tháng không lẫn sang tháng sau. *Review:* PASS; lint/typecheck và 291 tests đạt trên PostgreSQL 16 test riêng, gồm 8 test thống kê: ranh giới tháng/năm, năm nhuận và biên 0001–9999, lịch sử đã ẩn, tổng vượt BIGINT, top 5 và cô lập người dùng.
+- [x] **2.6** `GET /reports/by-category`, `GET /reports/monthly`. *Nghiệm thu:* tổng biểu đồ tròn = tổng tháng của `/stats/calendar`. *Review:* PASS; lint/typecheck và 300 tests đạt trên PostgreSQL 16 test riêng, gồm 9 test báo cáo: tổng khớp lịch Thu/Chi và 12 tháng, ranh giới tháng/năm, dữ liệu đã ẩn, tổng vượt BIGINT và cô lập người dùng.
 
 ### Phase 3 — Frontend nền tảng & responsive shell (≈ 2 ngày)
-- [ ] **3.1** Vite + React + TanStack Router/Query + Tailwind v4 + `shadcn init`; theme gradient + dark mode. *Nghiệm thu:* build chạy, theme áp dụng.
-- [ ] **3.2** `AppShell` responsive: BottomNav (< md) / NavRail (md–lg) / Sidebar (≥ xl); `ResponsiveSheet` (Drawer ↔ Dialog); safe-area. *Nghiệm thu:* screenshot Playwright ở 390, 820, 1440px đều đúng bố cục mục 4.2.
-- [ ] **3.3** Lớp `platform/` với adapter web (mục 4.3). *Nghiệm thu:* không file nào ngoài `platform/` gọi `localStorage`, `window.google` hay tạo `<a download>` (kiểm bằng lint rule `no-restricted-globals`/`no-restricted-imports`).
-- [ ] **3.4** `apiClient`: URL từ `VITE_API_URL`, web dùng `credentials: 'include'`, gửi `X-Client`, tự refresh khi 401 rồi retry một lần, map lỗi → toast; phối hợp refresh theo mục 9.1 và giữ `Idempotency-Key` khi retry thao tác tạo. *Nghiệm thu:* nhiều request 401 chỉ phát một refresh trong cùng client; kiểm tra hai tab hết hạn đồng thời; không retry vô hạn khi session bị thu hồi; khóa chống trùng giữ nguyên qua retry.
-- [ ] **3.5** Trang Login (nút Google qua `platform.googleSignIn()`), route guard, màn "Welcome back". *Nghiệm thu:* chưa đăng nhập vào `/` → `/login`; E2E dùng `dev-login`.
+- [x] **3.1** Vite + React + TanStack Router/Query + Tailwind v4 + `shadcn init`; theme gradient + dark mode. *Nghiệm thu:* build chạy, theme áp dụng. *Review:* PASS; lint/typecheck/build và 304 tests đạt; shadcn CLI init thật, ảnh Playwright sáng ở 390/820/1440 và tối 1440 đã kiểm tra, không tràn ngang/lỗi JS, mở trực tiếp các route đạt.
+- [x] **3.2** `AppShell` responsive: BottomNav (< md) / NavRail (md–lg) / Sidebar (≥ xl); `ResponsiveSheet` (Drawer ↔ Dialog); safe-area. *Nghiệm thu:* screenshot Playwright ở 390, 820, 1440px đều đúng bố cục mục 4.2. *Review:* PASS; lint/typecheck/build và 306 tests đạt; 4 Playwright checks đạt (3 viewport + điện thoại ngang), kiểm tra ảnh sáng/tối, focus trap, Escape/trả focus và reload URL.
+- [x] **3.3** Lớp `platform/` với adapter web (mục 4.3). *Nghiệm thu:* không file nào ngoài `platform/` gọi `localStorage`, `window.google` hay tạo `<a download>` (kiểm bằng lint rule `no-restricted-globals`/`no-restricted-imports`). *Review:* PASS; lint/typecheck/build và 327 tests đạt, gồm 21 test adapter/lint; cookie-only token, Web Locks, BroadcastChannel không chứa token, Google abort/retry và tải file đã kiểm chứng.
+- [x] **3.4** `apiClient`: URL từ `VITE_API_URL`, web dùng `credentials: 'include'`, gửi `X-Client`, tự refresh khi 401 rồi retry một lần, map lỗi → toast; phối hợp refresh theo mục 9.1 và giữ `Idempotency-Key` khi retry thao tác tạo. *Nghiệm thu:* nhiều request 401 chỉ phát một refresh trong cùng client; kiểm tra hai tab hết hạn đồng thời; không retry vô hạn khi session bị thu hồi; khóa chống trùng giữ nguyên qua retry. *Review:* PASS; lint/typecheck/build và toàn bộ 339 tests đạt; 3 Playwright checks hai-tab dùng Web Locks thật xác nhận 2 request 401 chỉ 1 refresh; timeout/abort, key/body giữ nguyên và toast sáng/tối ở 3 viewport đã kiểm chứng.
+- [x] **3.5** Trang Login (nút Google qua `platform.googleSignIn()`), route guard, màn "Welcome back". *Nghiệm thu:* chưa đăng nhập vào `/` → `/login`; E2E dùng `dev-login`. *Review:* PASS; lint/typecheck/build và 353 tests đạt; 10 browser checks đạt theo nhóm giữ nguyên rate-limit, gồm dev-cookie API thật ở 3 viewport, guard/returnTo/reload/logout, shell và hai-tab. Ảnh login/tài khoản/loading/lỗi đã kiểm tra. Google SDK được giả lập trong test; đăng nhập Google bằng tài khoản thật chờ cấu hình OAuth thực tế.
 
 ### Phase 4 — Tính năng (≈ 3,5 ngày)
-- [ ] **4.1** `CalendarMonth` + `MonthTotalsBar`. *Nghiệm thu:* đổi tháng giữ data cũ khi tải; vuốt trái/phải đổi tháng trên màn cảm ứng.
+- [x] **4.1** `CalendarMonth` + `MonthTotalsBar`. *Nghiệm thu:* đổi tháng giữ data cũ khi tải; vuốt trái/phải đổi tháng trên màn cảm ứng. *Review:* PASS; lint/typecheck/build và 362 tests đạt; 3 Playwright checks ở 390/820/1440 đạt, gồm tải/lỗi/rỗng, giữ tháng cũ, số tiền lớn, bàn phím và vuốt cảm ứng thật. Kiểm tra ảnh sáng/tối và số liệu qua API local thật; không tràn ngang, vùng chạm ≥ 44px.
 - [ ] **4.2** `DayTransactions`: dưới lịch (điện thoại), cột phải (tablet/máy tính); chạm để sửa, xoá có xác nhận. *Nghiệm thu:* lịch và tổng cập nhật ngay.
 - [ ] **4.3** `TransactionForm` trong `ResponsiveSheet`: tab Chi/Thu, `AmountInput`, `CategoryGrid`, ngày, ví, ghi chú; phím tắt `N`/`Esc` trên máy tính. *Nghiệm thu:* lưu xong invalidate transactions, stats, wallets, reports.
 - [ ] **4.4** Quản lý danh mục (thêm/sửa tên-icon-màu, ẩn, kéo thả bằng `@dnd-kit` — hỗ trợ cả chuột và cảm ứng). *Nghiệm thu:* thứ tự giữ sau reload.

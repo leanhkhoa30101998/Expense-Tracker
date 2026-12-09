@@ -1,18 +1,20 @@
 import { forwardRef, useLayoutEffect, useRef, type InputHTMLAttributes } from 'react';
 
 /** Only plain digits or correctly grouped VND are normalized. Invalid text stays visible for validation. */
-export function groupAmountInput(value: string) {
-  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})*)$/.test(value)) return value;
+export function groupAmountInput(value: string, signed = false) {
+  if (!(signed ? /^-?(?:\d+|\d{1,3}(?:\.\d{3})*)$/ : /^(?:\d+|\d{1,3}(?:\.\d{3})*)$/).test(value))
+    return value;
   const digits = value.replaceAll('.', '');
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 export const AmountInput = forwardRef<
   HTMLInputElement,
   Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & {
+    signed?: boolean;
     value: string;
     onValueChange: (value: string) => void;
   }
->(function AmountInput({ value, onValueChange, ...props }, ref) {
+>(function AmountInput({ value, onValueChange, signed = false, ...props }, ref) {
   const element = useRef<HTMLInputElement | null>(null),
     position = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -41,12 +43,14 @@ export const AmountInput = forwardRef<
             (input.inputType ?? '').startsWith('delete');
           const next =
             editingDigits &&
-            /^(?:\d+|\d{1,3}(?:\.\d{3})*)$/.test(value) &&
-            /^[\d.]*$/.test(event.target.value)
+            (signed ? /^-?(?:\d+|\d{1,3}(?:\.\d{3})*)$/ : /^(?:\d+|\d{1,3}(?:\.\d{3})*)$/).test(
+              value,
+            ) &&
+            (signed ? /^-?[\d.]*$/ : /^[\d.]*$/).test(event.target.value)
               ? event.target.value.replaceAll('.', '')
               : event.target.value;
-          const grouped = groupAmountInput(next);
-          if (grouped !== event.target.value && /^[\d.]+$/.test(grouped)) {
+          const grouped = groupAmountInput(next, signed);
+          if (grouped !== event.target.value && /^-?[\d.]+$/.test(grouped)) {
             const digits = event.target.value
               .slice(0, event.target.selectionStart ?? 0)
               .replaceAll('.', '').length;

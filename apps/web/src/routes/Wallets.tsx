@@ -1,0 +1,150 @@
+import { useRef, useState } from 'react';
+import { useIsMutating } from '@tanstack/react-query';
+import { Plus, Pencil, EyeOff } from 'lucide-react';
+import { formatVnd, type Wallet } from '@expense-tracker/shared';
+import { useWallets } from '@/features/wallets/api';
+import { CategoryIcon } from '@/components/category-icons';
+import { WalletSheet } from '@/components/WalletSheet';
+import { Button } from '@/components/ui/button';
+import { AsyncState } from '@/components/AsyncState';
+import { vi } from '@/lib/i18n/vi';
+
+export function Wallets() {
+  const query = useWallets(),
+    writes = useIsMutating({ mutationKey: ['wallet-write'] });
+  const rows = (query.data?.wallets ?? []).filter((wallet) => !wallet.archivedAt);
+  const [editor, setEditor] = useState<{ id: number; wallet?: Wallet; hide: boolean } | null>(null),
+    [open, setOpen] = useState(false);
+  const generation = useRef(0),
+    returnFocus = useRef<HTMLElement | null>(null),
+    heading = useRef<HTMLHeadingElement>(null);
+  function edit(target: HTMLElement, wallet?: Wallet, hide = false) {
+    generation.current++;
+    returnFocus.current = target;
+    setEditor({ id: generation.current, ...(wallet ? { wallet } : {}), hide });
+    setOpen(true);
+  }
+  function close(removed = false) {
+    generation.current++;
+    if (removed || !returnFocus.current?.isConnected) returnFocus.current = heading.current;
+    setOpen(false);
+  }
+  return (
+    <div className="wallets-page">
+      <section className="categories-intro wallets-intro">
+        <div>
+          <p className="section-eyebrow">{vi.wallets}</p>
+          <h2 ref={heading} tabIndex={-1}>
+            {vi.walletsIntroduction}
+          </h2>
+          <p>{vi.walletsDescription}</p>
+        </div>
+        <Button
+          className="category-add"
+          disabled={!!writes}
+          onClick={(event) => edit(event.currentTarget)}
+        >
+          <Plus aria-hidden="true" size={19} />
+          {vi.addWallet}
+        </Button>
+      </section>
+      {query.isPending ? (
+        <AsyncState kind="loading" title={vi.loadingWallets} />
+      ) : query.isError && !query.data ? (
+        <AsyncState
+          kind="error"
+          title={vi.walletsFailed}
+          onRetry={() => {
+            void query.refetch();
+          }}
+        />
+      ) : (
+        <>
+          {query.data && (
+            <section className="wallets-total" aria-label={vi.totalActiveBalance}>
+              <p>{vi.totalActiveBalance}</p>
+              <strong className={BigInt(query.data.total) < 0n ? 'negative-balance' : ''}>
+                {formatVnd(BigInt(query.data.total))}
+              </strong>
+              <span>{vi.negativeBalanceHint}</span>
+            </section>
+          )}
+          {query.isError && (
+            <div className="wallets-load-error" role="alert">
+              <p>{vi.walletsLastKnown}</p>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  void query.refetch();
+                }}
+              >
+                {vi.retry}
+              </Button>
+            </div>
+          )}
+          {rows.length === 0 ? (
+            <AsyncState
+              kind="empty"
+              title={vi.walletsEmpty}
+              description={vi.walletsEmptyDescription}
+            />
+          ) : (
+            <ul className="wallet-list">
+              {rows.map((wallet) => (
+                <li key={wallet.id} className="wallet-card">
+                  <div className="wallet-card-heading">
+                    <span className="wallet-icon">
+                      <CategoryIcon name={wallet.icon ?? 'wallet'} color={wallet.color} size={24} />
+                    </span>
+                    <h3>{wallet.name}</h3>
+                    <div className="wallet-actions">
+                      <button
+                        type="button"
+                        disabled={!!writes}
+                        aria-label={vi.editWalletLabel(wallet.name)}
+                        onClick={(event) => edit(event.currentTarget, wallet)}
+                      >
+                        <Pencil aria-hidden="true" size={17} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!!writes}
+                        aria-label={vi.hideWalletLabel(wallet.name)}
+                        onClick={(event) => edit(event.currentTarget, wallet, true)}
+                      >
+                        <EyeOff aria-hidden="true" size={17} />
+                      </button>
+                    </div>
+                  </div>
+                  <p className="wallet-balance-label">{vi.currentBalance}</p>
+                  <p
+                    className={`wallet-balance${BigInt(wallet.balance) < 0n ? ' negative-balance' : ''}`}
+                  >
+                    {formatVnd(BigInt(wallet.balance))}
+                  </p>
+                  <p className="wallet-initial">
+                    {vi.initialBalance}
+                    <span>{formatVnd(BigInt(wallet.initialBalance))}</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {editor && (
+        <WalletSheet
+          key={editor.id}
+          open={open}
+          {...(editor.wallet ? { wallet: editor.wallet } : {})}
+          hide={editor.hide}
+          returnFocusRef={returnFocus}
+          onClose={() => close()}
+          onSaved={(removed) => {
+            if (generation.current === editor.id) close(removed);
+          }}
+        />
+      )}
+    </div>
+  );
+}

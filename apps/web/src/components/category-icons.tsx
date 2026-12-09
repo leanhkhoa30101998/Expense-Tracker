@@ -1,4 +1,6 @@
 import {
+  Landmark,
+  CreditCard,
   Beer,
   Scale,
   PlugZap,
@@ -31,6 +33,10 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 const icons: Record<string, LucideIcon> = {
+  wallet: Wallet,
+  landmark: Landmark,
+  'credit-card': CreditCard,
+  briefcase: BriefcaseBusiness,
   utensils: Utensils,
   car: Car,
   'shopping-bag': ShoppingBag,
@@ -109,3 +115,14 @@ export function CategoryIcon({
   const Icon = icons[name] ?? Circle;
   return <Icon aria-hidden="true" size={size} style={{ color: safeCategoryColor(color) }} />;
 }
+
+export const walletIconNames = [
+  'wallet',
+  'landmark',
+  'credit-card',
+  'piggy-bank',
+  'banknote',
+  'briefcase',
+  'house',
+  'plane',
+] as const;

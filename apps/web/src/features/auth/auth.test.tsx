@@ -120,7 +120,11 @@ describe('authentication UI and guard', () => {
   it('exchanges a fake official SDK token through the login hook, cleans old cache and restores target', async () => {
     const sdk = new FakeIdentity();
     window.google = { accounts: { id: sdk } };
-    const request = vitest.spyOn(apiClient, 'request').mockResolvedValue({ user });
+    const request = vitest
+      .spyOn(apiClient, 'request')
+      .mockImplementation((path) =>
+        Promise.resolve(path === '/wallets' ? { wallets: [], total: '0' } : { user }),
+      );
     const { router, client } = await mount('/login?returnTo=%2Fwallets');
     client.setQueryData(['wallets'], { privateOldOwner: true });
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Google' }));
@@ -130,7 +134,7 @@ describe('authentication UI and guard', () => {
       expect.objectContaining({ body: { idToken: 'verified-test-id-token' } }),
     );
     expect(router.state.location.pathname).toBe('/wallets');
-    expect(client.getQueryData(['wallets'])).toBeUndefined();
+    expect(client.getQueryData(['wallets'])).toEqual({ wallets: [], total: '0' });
     expect(screen.getByText(user.name)).toBeTruthy();
   });
   it('shows login failure and rerenders a fresh SDK button on retry', async () => {

@@ -36,3 +36,28 @@ it('keeps invalid pasted decimal, foreign currency and negative text visible rat
   fireEvent.change(input, { target: { value: '1000000' } });
   expect(input.value).toBe('1.000.000');
 });
+it('groups signed digits exactly including MIN_INT64 without affecting the default positive mode', async () => {
+  function Signed() {
+    const [value, setValue] = useState('');
+    return <AmountInput signed value={value} onValueChange={setValue} aria-label="signed" />;
+  }
+  render(<Signed />);
+  const input = screen.getByLabelText<HTMLInputElement>('signed');
+  const user = userEvent.setup();
+  await user.type(input, '-9223372036854775808');
+  expect(input.value).toBe('-9.223.372.036.854.775.808');
+  await user.clear(input);
+  await user.type(input, '-123456');
+  input.setSelectionRange(2, 2);
+  await user.keyboard('9');
+  expect(input.value).toBe('-1.923.456');
+  expect(input.selectionStart).toBe(4);
+  await user.keyboard('{Backspace}');
+  expect(input.value).toBe('-123.456');
+  expect(groupAmountInput('-12345')).toBe('-12345');
+  expect(groupAmountInput('-12345', true)).toBe('-12.345');
+  for (const value of ['-1,5', '--50', '100 USD']) {
+    fireEvent.change(input, { target: { value } });
+    expect(input.value).toBe(value);
+  }
+});

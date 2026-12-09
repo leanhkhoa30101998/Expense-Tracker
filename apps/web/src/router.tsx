@@ -4,6 +4,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import { Login } from '@/routes/Login';
 import { Categories } from '@/routes/Categories';
+import { Wallets } from '@/routes/Wallets';
 import { Settings } from '@/routes/Settings';
 import { AuthGate } from '@/features/auth/AuthGate';
 import { AuthSessionBoundary } from '@/features/auth/AuthSessionBoundary';
@@ -52,7 +53,7 @@ const loginRoute = createRoute({
 const walletsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/wallets',
-  component: () => <Placeholder title={vi.emptyWallets} description={vi.emptyWalletsDescription} />,
+  component: Wallets,
 });
 const reportsRoute = createRoute({
   getParentRoute: () => appRoute,

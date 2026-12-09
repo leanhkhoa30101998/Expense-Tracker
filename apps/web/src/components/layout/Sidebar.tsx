@@ -1,0 +1,49 @@
+import { Link } from '@tanstack/react-router';
+import { Settings, UserRound } from 'lucide-react';
+import { navigation } from './navigation';
+import { vi } from '@/lib/i18n/vi';
+
+export function Sidebar() {
+  return (
+    <aside className="sidebar">
+      <Link to="/" className="brand">
+        <span className="brand-symbol" aria-hidden="true">
+          s.
+        </span>
+        <span>
+          {vi.appName}
+          <small>{vi.personalFinance}</small>
+        </span>
+      </Link>
+      <p className="sidebar-section">{vi.mySpace}</p>
+      <nav aria-label={vi.mainNavigation}>
+        {navigation.map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            activeOptions={{ exact: true }}
+            activeProps={{ 'aria-current': 'page', className: 'is-active' }}
+          >
+            <item.icon aria-hidden="true" size={21} />
+            <span>{item.label}</span>
+          </Link>
+        ))}
+      </nav>
+      <div className="sidebar-bottom">
+        <Link to="/settings" className="settings-link">
+          <Settings aria-hidden="true" size={20} />
+          {vi.settings}
+        </Link>
+        <div className="profile-caption">
+          <span className="profile-avatar">
+            <UserRound aria-hidden="true" size={20} />
+          </span>
+          <div>
+            {vi.personalNotebook}
+            <small>{vi.privateNotebook}</small>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}

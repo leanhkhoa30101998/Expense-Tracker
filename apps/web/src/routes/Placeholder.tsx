@@ -7,7 +7,7 @@ export function Placeholder({ title, description }: { title: string; description
       <div className="empty-icon">
         <BookOpen aria-hidden="true" />
       </div>
-      <h1>{title}</h1>
+      <h2>{title}</h2>
       <p>{description}</p>
       <span className="empty-note">{vi.comingSoon}</span>
     </section>

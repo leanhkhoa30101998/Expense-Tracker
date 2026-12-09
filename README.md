@@ -142,3 +142,10 @@ Chạy `pnpm --filter web dev` hoặc `pnpm dev`; `pnpm --filter web build` tạ
 `apps/web/dist`. Vite đọc biến môi trường từ `.env` ở root. Route chuẩn `/`, `/login`,
 `/wallets`, `/reports`, `/settings` mở trực tiếp và reload được qua Vite. Theme sáng/tối
 hiện lưu trong React cho phiên giao diện; lớp nền tảng và đăng nhập được bổ sung ở các task 3.3–3.5.
+
+AppShell dùng BottomNav + nút thêm trên điện thoại, NavRail trên tablet và Sidebar từ 1280px.
+`ResponsiveSheet` dùng Drawer dưới 768px, Dialog từ 768px; form tính năng chỉ dùng wrapper này.
+Các màn chưa kết nối dữ liệu hiện trạng thái rỗng rõ ràng, không hiển thị số liệu giả.
+Kiểm tra shell bằng `pnpm --filter web test:e2e` (cần `pnpm --filter web exec playwright install chromium`).
+Playwright chụp màn sáng/tối và popup ở 390×844, 820×1180, 1440×900; kiểm tra focus trap,
+Escape, trả focus, reload URL và điện thoại xoay ngang. Ảnh nằm trong `apps/web/test-results/`.

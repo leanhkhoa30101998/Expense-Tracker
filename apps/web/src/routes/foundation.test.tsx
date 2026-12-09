@@ -9,6 +9,11 @@ import { vi } from '@/lib/i18n/vi';
 // JSDOM has no scrolling implementation; navigation is exercised through RouterProvider.
 beforeEach(() => {
   vitest.stubGlobal('scrollTo', vitest.fn());
+  vitest.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vitest.fn(),
+    removeEventListener: vitest.fn(),
+  }));
 });
 afterEach(() => {
   cleanup();
@@ -18,7 +23,7 @@ describe('frontend foundation', () => {
   it('renders the welcome screen, switches both themes and navigates with a standard URL', async () => {
     const router = createRouter({
       routeTree,
-      history: createMemoryHistory({ initialEntries: ['/'] }),
+      history: createMemoryHistory({ initialEntries: ['/login'] }),
     });
     await router.load();
     render(<RouterProvider router={router} />);
@@ -41,12 +46,10 @@ describe('frontend foundation', () => {
         .closest('.app-theme')
         ?.classList.contains('dark'),
     ).toBe(false);
-    await user.click(screen.getByRole('link', { name: vi.start }));
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty(
-      'textContent',
-      vi.loginHeading,
-    );
-    expect(router.state.location.pathname).toBe('/login');
+    await user.click(screen.getByRole('link', { name: `${vi.appName} ${vi.personalFinance}` }));
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', vi.home);
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.getByRole('button', { name: vi.darkTheme })).toBeTruthy();
   });
   it.each(['/wallets', '/reports', '/settings'])('opens %s directly', async (path) => {
     const router = createRouter({
@@ -55,7 +58,7 @@ describe('frontend foundation', () => {
     });
     await router.load();
     render(<RouterProvider router={router} />);
-    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy();
+    expect((await screen.findAllByRole('heading', { level: 1 })).length).toBeGreaterThan(0);
     expect(router.state.location.pathname).toBe(path);
   });
 });

@@ -6,6 +6,7 @@ import { createQueryClient } from '@/lib/query-client';
 import { router } from './router';
 import './styles/globals.css';
 import './styles/brand.css';
+import './styles/shell.css';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Không tìm thấy phần tử root.');

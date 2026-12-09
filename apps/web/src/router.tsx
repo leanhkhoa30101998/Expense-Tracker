@@ -2,7 +2,11 @@ import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanst
 import { Foundation } from '@/components/layout/Foundation';
 import { AppShell } from '@/components/layout/AppShell';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
-import { Welcome } from '@/routes/Welcome';
+import { Login } from '@/routes/Login';
+import { Settings } from '@/routes/Settings';
+import { AuthGate } from '@/features/auth/AuthGate';
+import { AuthSessionBoundary } from '@/features/auth/AuthSessionBoundary';
+import { safeReturnTo } from '@/features/auth/return-to';
 import { Journal } from '@/routes/Journal';
 import { Placeholder } from '@/routes/Placeholder';
 import { vi } from '@/lib/i18n/vi';
@@ -10,7 +14,9 @@ import { vi } from '@/lib/i18n/vi';
 const rootRoute = createRootRoute({
   component: () => (
     <ThemeProvider>
-      <Outlet />
+      <AuthSessionBoundary>
+        <Outlet />
+      </AuthSessionBoundary>
     </ThemeProvider>
   ),
   notFoundComponent: () => (
@@ -20,7 +26,15 @@ const rootRoute = createRootRoute({
     </section>
   ),
 });
-const appRoute = createRoute({ getParentRoute: () => rootRoute, id: '_app', component: AppShell });
+const appRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: '_app',
+  component: () => (
+    <AuthGate>
+      <AppShell />
+    </AuthGate>
+  ),
+});
 const publicRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: '_public',
@@ -30,7 +44,9 @@ const indexRoute = createRoute({ getParentRoute: () => appRoute, path: '/', comp
 const loginRoute = createRoute({
   getParentRoute: () => publicRoute,
   path: '/login',
-  component: Welcome,
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string } =>
+    search.returnTo === undefined ? {} : { returnTo: safeReturnTo(search.returnTo) },
+  component: Login,
 });
 const walletsRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -45,7 +61,7 @@ const reportsRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings',
-  component: () => <Placeholder title={vi.settings} description={vi.settingsDescription} />,
+  component: Settings,
 });
 export const routeTree = rootRoute.addChildren([
   appRoute.addChildren([indexRoute, walletsRoute, reportsRoute, settingsRoute]),

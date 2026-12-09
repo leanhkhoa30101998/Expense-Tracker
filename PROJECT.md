@@ -154,7 +154,7 @@ expense-tracker/
       ├─ components/ui/           # shadcn
       ├─ components/layout/       # AppShell, BottomNav, NavRail, Sidebar, ResponsiveSheet, ThemeProvider
       ├─ components/              # CalendarMonth, MonthTotalsBar, DayTransactions, TransactionForm, CategoryGrid, AmountInput, WalletList, TransferForm, ReportChart
-      ├─ features/<name>/api.ts   # hook TanStack Query
+      ├─ features/<name>/api.ts   # hook TanStack Query; auth có AuthGate/AuthSessionBoundary/profile/return-to
       ├─ lib/                     # api-client, auth-session, env, toast, query-client, i18n/vi.ts
       └─ styles/
 ```
@@ -384,7 +384,7 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 - [x] **3.2** `AppShell` responsive: BottomNav (< md) / NavRail (md–lg) / Sidebar (≥ xl); `ResponsiveSheet` (Drawer ↔ Dialog); safe-area. *Nghiệm thu:* screenshot Playwright ở 390, 820, 1440px đều đúng bố cục mục 4.2. *Review:* PASS; lint/typecheck/build và 306 tests đạt; 4 Playwright checks đạt (3 viewport + điện thoại ngang), kiểm tra ảnh sáng/tối, focus trap, Escape/trả focus và reload URL.
 - [x] **3.3** Lớp `platform/` với adapter web (mục 4.3). *Nghiệm thu:* không file nào ngoài `platform/` gọi `localStorage`, `window.google` hay tạo `<a download>` (kiểm bằng lint rule `no-restricted-globals`/`no-restricted-imports`). *Review:* PASS; lint/typecheck/build và 327 tests đạt, gồm 21 test adapter/lint; cookie-only token, Web Locks, BroadcastChannel không chứa token, Google abort/retry và tải file đã kiểm chứng.
 - [x] **3.4** `apiClient`: URL từ `VITE_API_URL`, web dùng `credentials: 'include'`, gửi `X-Client`, tự refresh khi 401 rồi retry một lần, map lỗi → toast; phối hợp refresh theo mục 9.1 và giữ `Idempotency-Key` khi retry thao tác tạo. *Nghiệm thu:* nhiều request 401 chỉ phát một refresh trong cùng client; kiểm tra hai tab hết hạn đồng thời; không retry vô hạn khi session bị thu hồi; khóa chống trùng giữ nguyên qua retry. *Review:* PASS; lint/typecheck/build và toàn bộ 339 tests đạt; 3 Playwright checks hai-tab dùng Web Locks thật xác nhận 2 request 401 chỉ 1 refresh; timeout/abort, key/body giữ nguyên và toast sáng/tối ở 3 viewport đã kiểm chứng.
-- [ ] **3.5** Trang Login (nút Google qua `platform.googleSignIn()`), route guard, màn "Welcome back". *Nghiệm thu:* chưa đăng nhập vào `/` → `/login`; E2E dùng `dev-login`.
+- [x] **3.5** Trang Login (nút Google qua `platform.googleSignIn()`), route guard, màn "Welcome back". *Nghiệm thu:* chưa đăng nhập vào `/` → `/login`; E2E dùng `dev-login`. *Review:* PASS; lint/typecheck/build và 353 tests đạt; 10 browser checks đạt theo nhóm giữ nguyên rate-limit, gồm dev-cookie API thật ở 3 viewport, guard/returnTo/reload/logout, shell và hai-tab. Ảnh login/tài khoản/loading/lỗi đã kiểm tra. Google SDK được giả lập trong test; đăng nhập Google bằng tài khoản thật chờ cấu hình OAuth thực tế.
 
 ### Phase 4 — Tính năng (≈ 3,5 ngày)
 - [ ] **4.1** `CalendarMonth` + `MonthTotalsBar`. *Nghiệm thu:* đổi tháng giữ data cũ khi tải; vuốt trái/phải đổi tháng trên màn cảm ứng.

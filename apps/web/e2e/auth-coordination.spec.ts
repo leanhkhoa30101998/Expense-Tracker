@@ -35,7 +35,7 @@ test('two tabs with expired access serialize one refresh using real Web Locks', 
     } else await route.fulfill({ status: 404, json: {} });
   });
   const second = await context.newPage();
-  await Promise.all([page.goto('/'), second.goto('/')]);
+  await Promise.all([page.goto('/login'), second.goto('/login')]);
   const request = async (tab: typeof page) =>
     tab.evaluate(async () => {
       const modulePath = '/src/lib/api-client.ts';

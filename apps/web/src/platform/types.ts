@@ -2,6 +2,8 @@ export interface GoogleSignInOptions {
   container: HTMLElement;
   clientId: string;
   signal: AbortSignal;
+  onReady?: () => void;
+  onClick?: () => void;
 }
 export interface AuthCoordinator {
   runExclusive<T>(action: () => Promise<T>, signal?: AbortSignal): Promise<T>;

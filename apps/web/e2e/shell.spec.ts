@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { vi } from '../src/lib/i18n/vi';
+import { devLogin } from './auth-fixture';
+
+test.beforeEach(async ({ context }) => {
+  await devLogin(context);
+});
 
 test('responsive navigation, sheet focus, dark mode and direct URLs', async ({
   page,

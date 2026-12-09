@@ -5,9 +5,21 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi as vitest } from 'vitest';
 import { routeTree } from '@/router';
 import { vi } from '@/lib/i18n/vi';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { apiClient } from '@/lib/api-client';
+import { authSession } from '@/lib/auth-session';
 
 // JSDOM has no scrolling implementation; navigation is exercised through RouterProvider.
 beforeEach(() => {
+  authSession.restore();
+  vitest.spyOn(apiClient, 'request').mockResolvedValue({
+    id: 'user',
+    name: 'An Nguyễn',
+    email: 'an@example.test',
+    avatarUrl: null,
+    timezone: 'Asia/Ho_Chi_Minh',
+    createdAt: '2026-12-08T00:00:00Z',
+  });
   vitest.stubGlobal('scrollTo', vitest.fn());
   vitest.stubGlobal('matchMedia', () => ({
     matches: true,
@@ -17,6 +29,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vitest.restoreAllMocks();
   vitest.unstubAllGlobals();
 });
 describe('frontend foundation', () => {
@@ -26,7 +39,11 @@ describe('frontend foundation', () => {
       history: createMemoryHistory({ initialEntries: ['/login'] }),
     });
     await router.load();
-    render(<RouterProvider router={router} />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
     expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty(
       'textContent',
       vi.heading + vi.headingAccent,
@@ -57,7 +74,11 @@ describe('frontend foundation', () => {
       history: createMemoryHistory({ initialEntries: [path] }),
     });
     await router.load();
-    render(<RouterProvider router={router} />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
     expect((await screen.findAllByRole('heading', { level: 1 })).length).toBeGreaterThan(0);
     expect(router.state.location.pathname).toBe(path);
   });

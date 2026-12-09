@@ -1,6 +1,5 @@
 import { Link, Outlet } from '@tanstack/react-router';
 import { ThemeToggle } from './ThemeProvider';
-import { Button } from '@/components/ui/button';
 import { vi } from '@/lib/i18n/vi';
 
 export function Foundation() {
@@ -22,9 +21,6 @@ export function Foundation() {
           </Link>
           <div className="header-actions">
             <ThemeToggle />
-            <Button variant="outline" asChild>
-              <Link to="/login">{vi.login}</Link>
-            </Button>
           </div>
         </header>
         <main id="main-content">

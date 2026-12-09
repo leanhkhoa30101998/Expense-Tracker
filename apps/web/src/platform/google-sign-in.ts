@@ -106,6 +106,8 @@ export function googleSignIn({
   container,
   clientId,
   signal,
+  onReady,
+  onClick,
 }: GoogleSignInOptions): Promise<string> {
   if (signal.aborted) return Promise.reject(new DOMException('Đã huỷ đăng nhập.', 'AbortError'));
   if (!clientId.trim())
@@ -145,6 +147,7 @@ export function googleSignIn({
           width: Math.min(400, Math.max(200, container.clientWidth || 300)),
           state,
           click_listener: () => {
+            onClick?.();
             clearTimeout(timeout);
             timeout = setTimeout(
               () =>
@@ -158,6 +161,7 @@ export function googleSignIn({
             );
           },
         });
+        onReady?.();
       })
       .catch((error: unknown) => {
         if (!signal.aborted)

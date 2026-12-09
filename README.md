@@ -141,12 +141,13 @@ Web dùng React 19, TanStack Router/Query, Tailwind CSS v4 và shadcn/ui (Radix 
 Chạy `pnpm --filter web dev` hoặc `pnpm dev`; `pnpm --filter web build` tạo SPA trong
 `apps/web/dist`. Vite đọc biến môi trường từ `.env` ở root. Route chuẩn `/`, `/login`,
 `/wallets`, `/reports`, `/settings` mở trực tiếp và reload được qua Vite. Theme sáng/tối
-hiện lưu trong React cho phiên giao diện; lớp nền tảng và đăng nhập được bổ sung ở các task 3.3–3.5.
+được giữ trong React giữa các route trong phiên giao diện. Lớp nền tảng, API client và đăng nhập
+được tích hợp trong các task 3.3–3.5.
 
 AppShell dùng BottomNav + nút thêm trên điện thoại, NavRail trên tablet và Sidebar từ 1280px.
 `ResponsiveSheet` dùng Drawer dưới 768px, Dialog từ 768px; form tính năng chỉ dùng wrapper này.
 Các màn chưa kết nối dữ liệu hiện trạng thái rỗng rõ ràng, không hiển thị số liệu giả.
-Kiểm tra shell bằng `pnpm --filter web test:e2e` (cần `pnpm --filter web exec playwright install chromium`).
+Kiểm tra shell bằng `pnpm --filter web test:e2e` (cần API local đang chạy và `pnpm --filter web exec playwright install chromium`; lưu ý rate-limit bên dưới).
 Playwright chụp màn sáng/tối và popup ở 390×844, 820×1180, 1440×900; kiểm tra focus trap,
 Escape, trả focus, reload URL và điện thoại xoay ngang. Ảnh nằm trong `apps/web/test-results/`.
 
@@ -186,3 +187,38 @@ không huỷ refresh chung mà caller khác đang cần. `ApiError` giữ status
 shared, thông báo an toàn bằng ToastRegion tiếng Việt; dùng `notify: false` cho kiểm tra phiên yên lặng.
 Playwright `auth-coordination.spec.ts` mở hai tab thật, giữ refresh đến khi cả hai nhận 401 đầu tiên,
 kiểm chứng chỉ một refresh và hai request đều retry thành công nhờ Web Locks.
+
+## Đăng nhập giao diện và kiểm tra local
+
+Các route `/`, `/wallets`, `/reports`, `/settings` kiểm tra `/me` trước khi hiển thị. Khi phiên
+hết hạn, client huỷ query đang chạy, xoá toàn bộ cache người dùng và chuyển về `/login`; đường dẫn
+trở lại chỉ nhận bốn route nội bộ này. Lỗi mạng giữ màn thử lại, không tự coi là đăng xuất.
+Trang Cài đặt hiển thị tên/email của user thật và nút đăng xuất; lỗi đăng xuất cho phép thử lại.
+
+Để dùng nút Google thật, cấu hình `VITE_GOOGLE_CLIENT_ID` bằng ID OAuth công khai đã có,
+thêm đúng origin local của web vào cấu hình Google và để `GOOGLE_CLIENT_IDS` của API chứa ID đó.
+Nút Google chính thức mở popup; server xác minh ID token trước khi cấp cookie. Thiếu cấu hình
+hoặc lỗi tải SDK hiện thông báo có thể thử lại, không có nút dev-login trong giao diện sản phẩm.
+Test React dùng SDK giả để kiểm chứng callback, trao đổi token, retry và điều hướng; đây không phải
+bằng chứng đăng nhập với tài khoản Google thật. Cần kiểm tra thủ công bước nhấn nút Google và
+đăng nhập bằng tài khoản được cho phép khi có cấu hình thực tế.
+
+Playwright local dùng API thật và `/auth/dev-login` để tạo cookie thông qua request fixture,
+sau đó kiểm tra guard, reload URL, shell và đăng xuất. Dùng DB dev riêng (không dùng DB `*_test`
+đang bị các test tích hợp truncate). Chạy API với `WEB_ORIGIN=http://127.0.0.1:5173`; chạy Vite với
+`VITE_API_URL=http://127.0.0.1:3001/api/v1`. Các test dùng origin này để cookie và CSRF khớp nhau.
+
+Giới hạn auth vẫn là 10 request/phút. Khi chạy toàn suite nhiều viewport, cần chia nhóm và đợi hết
+cửa sổ rate-limit hoặc khởi động lại riêng API local giữa nhóm; không giảm giới hạn trong ứng dụng.
+Các lệnh nghiệm thu được chia như sau, với API local mới khởi động trước mỗi nhóm:
+
+```sh
+pnpm --filter web exec playwright test e2e/login.spec.ts --project=phone --project=tablet
+# Đợi hết cửa sổ rate-limit hoặc khởi động lại API local, rồi:
+pnpm --filter web exec playwright test e2e/login.spec.ts --project=desktop
+pnpm --filter web exec playwright test e2e/shell.spec.ts e2e/auth-coordination.spec.ts
+```
+
+Nhóm đầu sử dụng 8 request auth, nhóm sau sử dụng 8; test phối hợp hai tab mock API để chỉ kiểm tra
+Web Locks, không truy cập DB và không tốn request auth của API local. Business E2E đầy đủ sẽ được
+bổ sung ở task 5.2.

@@ -2,8 +2,11 @@ import { Link } from '@tanstack/react-router';
 import { Settings, UserRound } from 'lucide-react';
 import { navigation } from './navigation';
 import { vi } from '@/lib/i18n/vi';
+import { useMe } from '@/features/auth/api';
+import { profileInitials } from '@/features/auth/profile';
 
 export function Sidebar() {
+  const { data: user } = useMe();
   return (
     <aside className="sidebar">
       <Link to="/" className="brand">
@@ -36,10 +39,10 @@ export function Sidebar() {
         </Link>
         <div className="profile-caption">
           <span className="profile-avatar">
-            <UserRound aria-hidden="true" size={20} />
+            {user ? profileInitials(user.name) : <UserRound aria-hidden="true" size={20} />}
           </span>
           <div>
-            {vi.personalNotebook}
+            {user?.name ?? vi.personalNotebook}
             <small>{vi.privateNotebook}</small>
           </div>
         </div>

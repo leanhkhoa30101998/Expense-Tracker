@@ -2,9 +2,10 @@ import { ArrowRight, BookOpen, ChartNoAxesCombined, Wallet } from 'lucide-react'
 import { Link } from '@tanstack/react-router';
 import { vi } from '@/lib/i18n/vi';
 import { Button } from '@/components/ui/button';
+import type { ReactNode } from 'react';
 
 const icons = [BookOpen, Wallet, ChartNoAxesCombined];
-export function Welcome() {
+export function Welcome({ children }: { children?: ReactNode }) {
   return (
     <>
       <section className="welcome-hero">
@@ -19,12 +20,14 @@ export function Welcome() {
             <span>{vi.headingAccent}</span>
           </h1>
           <p className="hero-description">{vi.intro}</p>
-          <Button asChild className="primary-action">
-            <Link to="/login">
-              {vi.start}
-              <ArrowRight aria-hidden="true" />
-            </Link>
-          </Button>
+          {children ?? (
+            <Button asChild className="primary-action">
+              <Link to="/login">
+                {vi.start}
+                <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
           <p className="private-note">{vi.privateNote}</p>
         </div>
         <div className="journal-art" aria-hidden="true">

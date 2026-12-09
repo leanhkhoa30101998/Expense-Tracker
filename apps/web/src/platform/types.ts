@@ -4,11 +4,13 @@ export interface GoogleSignInOptions {
   signal: AbortSignal;
 }
 export interface AuthCoordinator {
-  runExclusive<T>(action: () => Promise<T>): Promise<T>;
+  runExclusive<T>(action: () => Promise<T>, signal?: AbortSignal): Promise<T>;
   subscribe(listener: () => void): () => void;
 }
 export interface Platform {
   readonly isNative: boolean;
+  fetch: (input: string, init?: RequestInit) => Promise<Response>;
+  createIdempotencyKey: () => string;
   authStorage: {
     getRefreshToken(): Promise<string | null>;
     setRefreshToken(token: string): Promise<void>;

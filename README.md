@@ -167,3 +167,22 @@ haptics web là no-op, `isNative` là false.
 ESLint chặn browser storage, `window`/`navigator`/Google API, thuộc tính download (kể cả computed
 và JSX), cùng import Capacitor/Capgo ngoài platform. Test files được phép mock browser; DOM bootstrap
 và focus qua ref của React vẫn dùng được.
+
+API client JSON dùng `VITE_API_URL` tuyệt đối, ví dụ `http://localhost:3001/api/v1`.
+Dev mặc định URL này khi chưa có `.env`; build production yêu cầu cấu hình URL rõ ràng và từ chối
+URL tương đối, có credentials/query/fragment. CI chỉ dùng URL localhost cho bước build, không deploy.
+`VITE_GOOGLE_CLIENT_ID` là ID công khai, có thể để trống khi kiểm tra local bằng dev-login.
+
+`apiClient.request(path, { method, body, schema, headers, signal, notify })` gửi cookie, `X-Client: web`
+và JSON body. Mỗi thao tác POST giao dịch/chuyển tiền tạo một Idempotency-Key nếu caller chưa truyền;
+retry giữ nguyên key và chuỗi body. Request không được thoát khỏi origin/base path API đã cấu hình.
+401 được gom về một recovery trong cùng client; trong Web Lock client kiểm tra `/me` trước, chỉ gọi
+`/auth/refresh` nếu phiên vẫn 401, sau đó retry request gốc đúng một lần. Auth endpoints không tự refresh.
+TanStack Query không retry lỗi 401 hoặc abort. `authSession` thông báo hết phiên một lần, khôi phục sau
+đăng nhập thành công; lỗi mạng/503 không tự kết luận phiên đã hết hạn.
+
+Mỗi lần fetch và đọc JSON có timeout 15 giây; recovery/đợi khoá tối đa 45 giây. Abort của một caller
+không huỷ refresh chung mà caller khác đang cần. `ApiError` giữ status/code/details từ contract lỗi
+shared, thông báo an toàn bằng ToastRegion tiếng Việt; dùng `notify: false` cho kiểm tra phiên yên lặng.
+Playwright `auth-coordination.spec.ts` mở hai tab thật, giữ refresh đến khi cả hai nhận 401 đầu tiên,
+kiểm chứng chỉ một refresh và hai request đều retry thành công nhờ Web Locks.

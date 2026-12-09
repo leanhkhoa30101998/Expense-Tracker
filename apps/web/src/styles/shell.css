@@ -471,3 +471,42 @@
     margin-top: 16px;
   }
 }
+.toast-region {
+  position: fixed;
+  right: 24px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  left: 24px;
+  z-index: 100;
+  pointer-events: none;
+  display: flex;
+  justify-content: flex-end;
+}
+.toast-message {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(440px, 100%);
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--page-ink) 16%, transparent);
+  background: var(--page-surface);
+  color: var(--page-ink);
+  box-shadow: 0 12px 32px #0002;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.toast-message > svg {
+  flex-shrink: 0;
+  color: var(--page-purple);
+}
+.toast-message p {
+  flex: 1;
+}
+@media (min-width: 768px) {
+  .toast-region {
+    bottom: 24px;
+    left: auto;
+    width: 440px;
+  }
+}

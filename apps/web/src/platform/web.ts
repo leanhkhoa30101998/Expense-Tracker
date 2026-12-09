@@ -4,6 +4,8 @@ import { PlatformError, type Platform } from './types';
 
 export const webPlatform: Platform = {
   isNative: false,
+  fetch: (input, init) => globalThis.fetch(input, init),
+  createIdempotencyKey: () => crypto.randomUUID(),
   authStorage: {
     getRefreshToken: () => Promise.resolve(null),
     setRefreshToken: () =>

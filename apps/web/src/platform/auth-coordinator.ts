@@ -35,25 +35,29 @@ export function createAuthCoordinator(): AuthCoordinator {
     });
   }
   return {
-    async runExclusive<T>(action: () => Promise<T>) {
+    async runExclusive<T>(action: () => Promise<T>, signal?: AbortSignal) {
       if (!navigator.locks)
         throw new PlatformError(
           'AUTH_COORDINATION_UNAVAILABLE',
           'Trình duyệt chưa hỗ trợ đồng bộ phiên đăng nhập.',
         );
       connect();
-      return navigator.locks.request(lockName, { mode: 'exclusive' }, async () => {
-        try {
-          return await action();
-        } finally {
+      return navigator.locks.request(
+        lockName,
+        { mode: 'exclusive', ...(signal ? { signal } : {}) },
+        async () => {
           try {
-            channel?.postMessage(completed);
-          } catch {
-            /* Broadcast is advisory; Web Locks guarantees exclusivity. */
+            return await action();
+          } finally {
+            try {
+              channel?.postMessage(completed);
+            } catch {
+              /* Broadcast is advisory; Web Locks guarantees exclusivity. */
+            }
+            notify();
           }
-          notify();
-        }
-      });
+        },
+      );
     },
     subscribe(listener) {
       connect();

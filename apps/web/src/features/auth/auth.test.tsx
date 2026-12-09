@@ -102,7 +102,11 @@ describe('authentication UI and guard', () => {
       .mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 0, 'Network'))
       .mockImplementation((path) =>
         Promise.resolve(
-          path.startsWith('/stats/') ? { days: [], totals: { expense: '0', income: '0' } } : user,
+          path.startsWith('/transactions')
+            ? { transactions: [], nextCursor: null }
+            : path.startsWith('/stats/')
+              ? { days: [], totals: { expense: '0', income: '0' } }
+              : user,
         ),
       );
     const { router } = await mount('/');
@@ -137,9 +141,11 @@ describe('authentication UI and guard', () => {
       .mockRejectedValueOnce(new ApiError('INVALID_GOOGLE_TOKEN', 401, 'Invalid'))
       .mockImplementation((path) =>
         Promise.resolve(
-          path.startsWith('/stats/')
-            ? { days: [], totals: { expense: '0', income: '0' } }
-            : { user },
+          path.startsWith('/transactions')
+            ? { transactions: [], nextCursor: null }
+            : path.startsWith('/stats/')
+              ? { days: [], totals: { expense: '0', income: '0' } }
+              : { user },
         ),
       );
     const { router } = await mount('/login');

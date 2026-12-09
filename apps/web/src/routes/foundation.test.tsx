@@ -14,16 +14,18 @@ beforeEach(() => {
   authSession.restore();
   vitest.spyOn(apiClient, 'request').mockImplementation((path) =>
     Promise.resolve(
-      path.startsWith('/stats/')
-        ? { days: [], totals: { expense: '0', income: '0' } }
-        : {
-            id: 'user',
-            name: 'An Nguyễn',
-            email: 'an@example.test',
-            avatarUrl: null,
-            timezone: 'Asia/Ho_Chi_Minh',
-            createdAt: '2026-12-08T00:00:00Z',
-          },
+      path.startsWith('/transactions')
+        ? { transactions: [], nextCursor: null }
+        : path.startsWith('/stats/')
+          ? { days: [], totals: { expense: '0', income: '0' } }
+          : {
+              id: 'user',
+              name: 'An Nguyễn',
+              email: 'an@example.test',
+              avatarUrl: null,
+              timezone: 'Asia/Ho_Chi_Minh',
+              createdAt: '2026-12-08T00:00:00Z',
+            },
     ),
   );
   vitest.stubGlobal('scrollTo', vitest.fn());

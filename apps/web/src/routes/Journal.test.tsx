@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi as vitest } from 'vitest';
 import { Journal } from './Journal';
+import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { authQueryKey } from '@/features/auth/api';
 import { vi } from '@/lib/i18n/vi';
@@ -22,9 +23,17 @@ const january = {
   totals: { expense: '2000', income: '0' },
 };
 const clients: QueryClient[] = [];
-beforeEach(() => vitest.restoreAllMocks());
+beforeEach(() => {
+  vitest.restoreAllMocks();
+  vitest.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vitest.fn(),
+    removeEventListener: vitest.fn(),
+  }));
+});
 afterEach(() => {
   cleanup();
+  vitest.unstubAllGlobals();
   clients.forEach((client) => client.clear());
   clients.length = 0;
 });
@@ -36,7 +45,9 @@ function mount() {
   client.setQueryData(authQueryKey, { name: 'An', timezone: 'Asia/Ho_Chi_Minh' });
   render(
     <QueryClientProvider client={client}>
-      <Journal />
+      <ThemeProvider>
+        <Journal />
+      </ThemeProvider>
     </QueryClientProvider>,
   );
   return client;
@@ -46,6 +57,8 @@ describe('Journal calendar data states', () => {
     let resolve: ((value: unknown) => void) | undefined;
     let pendingSignal: AbortSignal | undefined;
     vitest.spyOn(apiClient, 'request').mockImplementation((path, options) => {
+      if (path.startsWith('/transactions'))
+        return Promise.resolve({ transactions: [], nextCursor: null });
       if (path.includes('2027-01')) {
         pendingSignal = options?.signal;
         return new Promise((success) => {
@@ -76,11 +89,13 @@ describe('Journal calendar data states', () => {
     vitest
       .spyOn(apiClient, 'request')
       .mockImplementation((path) =>
-        path.includes('2027-01')
-          ? failed
-            ? Promise.reject(new ApiError('NETWORK_ERROR', 0, 'Network'))
-            : Promise.resolve(january)
-          : Promise.resolve(december),
+        path.startsWith('/transactions')
+          ? Promise.resolve({ transactions: [], nextCursor: null })
+          : path.includes('2027-01')
+            ? failed
+              ? Promise.reject(new ApiError('NETWORK_ERROR', 0, 'Network'))
+              : Promise.resolve(january)
+            : Promise.resolve(december),
       );
     mount();
     await screen.findByRole('region', { name: vi.totalsForMonth('2026-12') });
@@ -98,10 +113,12 @@ describe('Journal calendar data states', () => {
     let failed = true;
     vitest
       .spyOn(apiClient, 'request')
-      .mockImplementation(() =>
-        failed
-          ? Promise.reject(new ApiError('NETWORK_ERROR', 0, 'Network'))
-          : Promise.resolve({ days: [], totals: { expense: '0', income: '0' } }),
+      .mockImplementation((path) =>
+        path.startsWith('/transactions')
+          ? Promise.resolve({ transactions: [], nextCursor: null })
+          : failed
+            ? Promise.reject(new ApiError('NETWORK_ERROR', 0, 'Network'))
+            : Promise.resolve({ days: [], totals: { expense: '0', income: '0' } }),
       );
     mount();
     expect(await screen.findByText(vi.calendarLoadErrorFor('2026-12'))).toBeTruthy();

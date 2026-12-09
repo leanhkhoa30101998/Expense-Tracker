@@ -1,6 +1,46 @@
 import { formatVnd } from '@expense-tracker/shared';
 
 export const vi = {
+  editEntry: 'Sửa ghi chép',
+  editEntryDescription: 'Cập nhật khoản thu chi của bạn.',
+  transactionType: 'Loại giao dịch',
+  amount: 'Số tiền',
+  transactionDate: 'Ngày ghi chép',
+  category: 'Danh mục',
+  note: 'Ghi chú',
+  chooseCategory: 'Chọn danh mục',
+  invalidAmount: 'Nhập số tiền nguyên lớn hơn 0 bằng đồng Việt Nam.',
+  checkField: (field: string) =>
+    `Vui lòng kiểm tra ${({ amount: 'số tiền', occurredOn: 'ngày ghi chép', walletId: 'ví', categoryId: 'danh mục', type: 'loại giao dịch', note: 'ghi chú' } as Record<string, string>)[field] ?? 'thông tin'}.`,
+  archivedSuffix: ' (đã ẩn)',
+  keepArchivedReference:
+    'Bạn có thể giữ ví hoặc danh mục đã ẩn của ghi chép này, hoặc chọn mục đang hoạt động khác.',
+  loadingChoices: 'Đang tải ví và danh mục…',
+  choicesFailed: 'Chưa tải đủ ví và danh mục. Bạn vẫn có thể giữ lựa chọn hiện tại hoặc thử lại.',
+  editFailed: 'Chưa thể lưu thay đổi. Vui lòng kiểm tra kết nối và các lựa chọn rồi thử lại.',
+  saveChanges: 'Lưu thay đổi',
+  saving: 'Đang lưu…',
+  deleteEntry: 'Xoá ghi chép',
+  deleteEntryTitle: 'Xoá ghi chép này?',
+  deleteEntryDescription: 'Xác nhận trước khi thay đổi sổ của bạn.',
+  deleteConfirmationBody: (category: string, amount: string) =>
+    `Bạn muốn xoá khoản ${category} ${amount}?`,
+  deleteKeepsHistory: 'Khoản này sẽ được loại khỏi lịch và tổng thu chi của bạn.',
+  deleteFailed: 'Chưa thể xoá ghi chép. Vui lòng thử lại.',
+  cancel: 'Huỷ',
+  confirmDelete: 'Xác nhận xoá',
+  deleting: 'Đang xoá…',
+  loadingTransactions: 'Đang tải ghi chép…',
+  loadingTransactionsFor: (date: string) =>
+    `Đang cập nhật ngày ${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}…`,
+  showingTransactionsFor: (date: string) =>
+    `Đang hiển thị ngày ${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}.`,
+  transactionsFailed: 'Chưa thể tải ghi chép. Vui lòng thử lại.',
+  emptyTransactionsDescription: 'Những khoản thu chi của ngày này sẽ xuất hiện ở đây.',
+  editTransactionLabel: (category: string, amount: string) => `Sửa ${category}, ${amount}`,
+  moreTransactionsFailed: 'Chưa thể tải thêm ghi chép. Các khoản đã tải vẫn được giữ lại.',
+  loadMore: 'Xem thêm ghi chép',
+  loadingMore: 'Đang tải thêm…',
   weekdays: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
   previousYear: 'Năm trước',
   previousMonth: 'Tháng trước',

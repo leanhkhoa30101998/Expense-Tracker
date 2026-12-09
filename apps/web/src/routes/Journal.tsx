@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BookOpen, CalendarDays, ChartNoAxesCombined, LoaderCircle } from 'lucide-react';
-import { formatVnd } from '@expense-tracker/shared';
+import { DayTransactions } from '@/components/DayTransactions';
 import { AsyncState } from '@/components/AsyncState';
 import { CalendarMonth } from '@/components/CalendarMonth';
 import { MonthTotalsBar } from '@/components/MonthTotalsBar';
@@ -103,28 +103,12 @@ export function Journal() {
             <BookOpen aria-hidden="true" size={20} />
             <h2>{vi.dailyEntries}</h2>
           </div>
-          <div className="selected-day-summary">
-            <h3>{vi.selectedDayTitle(selectedDate)}</h3>
-            <p>{vi.selectDayGuidance}</p>
-            {calendar && displayedMonth === selectedDate.slice(0, 7) && (
-              <dl aria-label={vi.selectedDayTotals}>
-                <div>
-                  <dt>{vi.expense}</dt>
-                  <dd className="expense-amount">
-                    {BigInt(selected?.expense ?? '0') > 0n ? '−' : ''}
-                    {formatVnd(BigInt(selected?.expense ?? '0'))}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{vi.income}</dt>
-                  <dd className="income-amount">
-                    {BigInt(selected?.income ?? '0') > 0n ? '+' : ''}
-                    {formatVnd(BigInt(selected?.income ?? '0'))}
-                  </dd>
-                </div>
-              </dl>
-            )}
-          </div>
+          <DayTransactions
+            date={selectedDate}
+            {...(calendar && displayedMonth === selectedDate.slice(0, 7)
+              ? { totals: { expense: selected?.expense ?? '0', income: selected?.income ?? '0' } }
+              : {})}
+          />
         </section>
         <section className="workspace-panel overview-panel">
           <div className="panel-heading">

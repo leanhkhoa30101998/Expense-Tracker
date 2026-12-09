@@ -238,8 +238,7 @@ trong lưới cũ sẽ quay lại tháng đó và huỷ request tháng đang ch�
 không tự dựng các tổng 0. Tháng đã tải thành công nhưng rỗng vẫn có lịch và tổng 0.
 
 Tổng chi/thu dùng chuỗi số nguyên từ API và format bằng `bigint` của shared; ô ngày dùng số rút gọn,
-có dấu Chi/Thu, nhãn truy cập gồm số tiền đầy đủ. Panel ngày hiện ngày đã chọn và tổng ngày từ lịch;
-danh sách giao dịch chi tiết được làm ở task 4.2. Calendar có vùng chạm tối thiểu 44px, kiểm tra
+có dấu Chi/Thu, nhãn truy cập gồm số tiền đầy đủ. Panel ngày hiện ngày đã chọn, tổng ngày và danh sách ghi chép phân trang cursor. Calendar có vùng chạm tối thiểu 44px, kiểm tra
 ba viewport và touch input thật trong Playwright qua:
 
 ```sh
@@ -248,3 +247,11 @@ pnpm --filter web exec playwright test e2e/calendar.spec.ts
 
 Spec lịch mock API/phiên để kiểm tra loading, lỗi, rỗng, snapshot cũ, tiền lớn, dark mode và vuốt;
 không dùng request auth thật và không ảnh hưởng rate-limit của các nhóm E2E đăng nhập.
+
+Danh sách ngày dùng `features/transactions/api.ts`, key `['transactions', {from, to}]`. Khi đổi ngày, dữ liệu cũ có nhãn và không thể mở sửa; lỗi tải trang tiếp theo giữ các hàng đã tải. Chạm hàng mở `EditTransaction` trong `ResponsiveSheet`, sửa số tiền/ngày/loại/ví/danh mục/ghi chú; tham chiếu đã ẩn chỉ được giữ nguyên. Xoá có xác nhận và trả focus về tiêu đề ngày. Sau sửa/xoá, query transactions/stats/wallets/reports được invalidate; tiền luôn giữ nguyên độ chính xác bigint. Form tạo ghi chép và CategoryGrid thuộc task 4.3.
+
+Kiểm chứng giao diện danh sách ở ba viewport (mock API, không tiêu thụ quota đăng nhập):
+
+```sh
+pnpm --filter web test:e2e day-transactions.spec.ts
+```

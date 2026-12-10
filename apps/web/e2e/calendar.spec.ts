@@ -54,6 +54,17 @@ test('calendar states, retained month, exact totals and touch swipe at each view
   await context.route('**/api/v1/transactions?*', (route) =>
     route.fulfill({ json: { transactions: [], nextCursor: null } }),
   );
+  await context.route('**/api/v1/stats/overview?*', (route) =>
+    route.fulfill({
+      json: {
+        wallets: [],
+        total: '0',
+        totals: { expense: '0', income: '0' },
+        previousTotals: { expense: '0', income: '0' },
+        topCategories: [],
+      },
+    }),
+  );
   await page.goto('/');
   await expect(page.getByText(vi.loadingCalendar)).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('calendar-loading.png'), fullPage: true });

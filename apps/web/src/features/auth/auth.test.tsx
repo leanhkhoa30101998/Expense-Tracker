@@ -104,9 +104,17 @@ describe('authentication UI and guard', () => {
         Promise.resolve(
           path.startsWith('/transactions')
             ? { transactions: [], nextCursor: null }
-            : path.startsWith('/stats/')
-              ? { days: [], totals: { expense: '0', income: '0' } }
-              : user,
+            : path.startsWith('/stats/overview')
+              ? {
+                  wallets: [],
+                  total: '0',
+                  totals: { expense: '0', income: '0' },
+                  previousTotals: { expense: '0', income: '0' },
+                  topCategories: [],
+                }
+              : path.startsWith('/stats/')
+                ? { days: [], totals: { expense: '0', income: '0' } }
+                : user,
         ),
       );
     const { router } = await mount('/');
@@ -147,9 +155,17 @@ describe('authentication UI and guard', () => {
         Promise.resolve(
           path.startsWith('/transactions')
             ? { transactions: [], nextCursor: null }
-            : path.startsWith('/stats/')
-              ? { days: [], totals: { expense: '0', income: '0' } }
-              : { user },
+            : path.startsWith('/stats/overview')
+              ? {
+                  wallets: [],
+                  total: '0',
+                  totals: { expense: '0', income: '0' },
+                  previousTotals: { expense: '0', income: '0' },
+                  topCategories: [],
+                }
+              : path.startsWith('/stats/')
+                ? { days: [], totals: { expense: '0', income: '0' } }
+                : { user },
         ),
       );
     const { router } = await mount('/login');

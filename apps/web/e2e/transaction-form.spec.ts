@@ -120,6 +120,17 @@ test('create form choices, exact money, retry key and late completion at each vi
       });
     return route.fulfill({ status: 201, json: result });
   });
+  await context.route('**/api/v1/stats/overview?*', (route) =>
+    route.fulfill({
+      json: {
+        wallets: [],
+        total: '0',
+        totals: { expense: '0', income: '0' },
+        previousTotals: { expense: '0', income: '0' },
+        topCategories: [],
+      },
+    }),
+  );
   await page.goto('/');
   const add = page
     .getByRole('button', { name: vi.addEntry, exact: true })

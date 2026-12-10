@@ -1,0 +1,134 @@
+.overview-feedback {
+  font-size: 10px;
+  color: var(--page-muted);
+  line-height: 1.8;
+  padding: 0 18px;
+}
+.overview-feedback > p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.overview-feedback > div {
+  padding-block: 12px;
+}
+.overview-feedback button {
+  margin-top: 8px;
+  background: transparent;
+  color: var(--page-ink);
+  border-color: var(--shell-line);
+  font-size: 11px;
+}
+.overview-month-summary {
+  padding: 20px 18px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.overview-panel h3 {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+.overview-totals {
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+}
+.overview-totals > div > p:first-child {
+  font-size: 11px;
+  color: var(--page-muted);
+  margin-bottom: 5px;
+}
+.overview-totals > div > strong {
+  display: block;
+  font-size: 23px;
+  line-height: 1.5;
+  letter-spacing: -0.6px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.overview-previous {
+  font-size: 10px;
+  color: var(--page-muted);
+  line-height: 1.8;
+  margin-top: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  justify-content: space-between;
+}
+.overview-previous span {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.overview-categories,
+.overview-wallets {
+  padding: 20px 18px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.overview-categories ol,
+.overview-wallets ul {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+}
+.overview-categories li,
+.overview-wallets li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 45%);
+  gap: 9px;
+  align-items: start;
+  font-size: 11px;
+  line-height: 1.8;
+  padding-block: 10px;
+}
+.overview-categories li + li,
+.overview-wallets li + li {
+  border-top: 1px solid var(--shell-line);
+}
+.overview-categories li > strong,
+.overview-wallets li > strong {
+  text-align: right;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.overview-category-name {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.overview-category-name svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.overview-category-name small {
+  display: block;
+  font-size: 9px;
+  color: var(--page-muted);
+}
+.overview-empty,
+.overview-wallet-scope {
+  font-size: 10px;
+  line-height: 1.8;
+  color: var(--page-muted);
+  margin-top: 8px;
+}
+.overview-wallet-total {
+  display: block;
+  font-size: 25px;
+  font-weight: 550;
+  letter-spacing: -0.6px;
+  line-height: 1.6;
+  margin-top: 13px;
+  overflow-wrap: anywhere;
+}
+.overview-wallets {
+  border-bottom: 0;
+}
+.overview-wallets li > span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}

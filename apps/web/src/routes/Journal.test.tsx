@@ -25,8 +25,8 @@ const january = {
 const clients: QueryClient[] = [];
 beforeEach(() => {
   vitest.restoreAllMocks();
-  vitest.stubGlobal('matchMedia', () => ({
-    matches: true,
+  vitest.stubGlobal('matchMedia', (query: string) => ({
+    matches: !query.includes('1280'),
     addEventListener: vitest.fn(),
     removeEventListener: vitest.fn(),
   }));

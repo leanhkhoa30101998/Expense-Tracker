@@ -109,6 +109,17 @@ test('day list states, cursor retry, edit and delete restore focus', async ({
     rows = [];
     return route.fulfill({ status: 204 });
   });
+  await context.route('**/api/v1/stats/overview?*', (route) =>
+    route.fulfill({
+      json: {
+        wallets: [],
+        total: '0',
+        totals: { expense: '0', income: '0' },
+        previousTotals: { expense: '0', income: '0' },
+        topCategories: [],
+      },
+    }),
+  );
   await page.goto('/');
   await expect(page.getByText(vi.loadingTransactions, { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('day-loading.png'), fullPage: true });

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { BookOpen, CalendarDays, ChartNoAxesCombined, LoaderCircle } from 'lucide-react';
+import { BookOpen, CalendarDays, LoaderCircle } from 'lucide-react';
+import { OverviewPanel } from '@/components/OverviewPanel';
 import { DayTransactions } from '@/components/DayTransactions';
 import { AsyncState } from '@/components/AsyncState';
 import { CalendarMonth } from '@/components/CalendarMonth';
@@ -110,17 +111,7 @@ export function Journal() {
               : {})}
           />
         </section>
-        <section className="workspace-panel overview-panel">
-          <div className="panel-heading">
-            <ChartNoAxesCombined aria-hidden="true" size={20} />
-            <h2>{vi.overview}</h2>
-          </div>
-          <AsyncState
-            kind="empty"
-            title={vi.overviewGuidanceTitle}
-            description={vi.overviewGuidanceDescription}
-          />
-        </section>
+        <OverviewPanel month={month} />
       </div>
     </>
   );

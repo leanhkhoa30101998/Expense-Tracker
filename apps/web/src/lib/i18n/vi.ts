@@ -1,6 +1,23 @@
 import { formatVnd } from '@expense-tracker/shared';
 
 export const vi = {
+  overviewLoading: 'Đang tổng hợp tháng…',
+  overviewLoadingMonth: (month: string) =>
+    'Đang tải tổng quan ' + month.slice(5) + '/' + month.slice(0, 4),
+  overviewShowingMonth: (month: string) =>
+    'Đang hiển thị tổng quan ' + month.slice(5) + '/' + month.slice(0, 4),
+  overviewErrorMonth: (month: string) =>
+    'Chưa thể tải tổng quan ' + month.slice(5) + '/' + month.slice(0, 4),
+  overviewMonthScope: (month: string) =>
+    'Tổng quan tháng ' + month.slice(5) + '/' + month.slice(0, 4),
+  overviewPreviousMonth: (month: string) => 'Tháng ' + month.slice(5) + '/' + month.slice(0, 4),
+  overviewBeforeFirstMonth: 'Trước tháng đầu tiên',
+  overviewTopCategories: '5 danh mục chi nhiều nhất',
+  overviewNoExpenses: 'Chưa có khoản chi trong tháng này.',
+  overviewCurrentWallets: 'Số dư ví hiện tại',
+  overviewWalletScope: 'Số dư hiện tại, không phụ thuộc tháng đang xem.',
+  overviewWalletRetained: 'Đang hiển thị số dư của lần tải trước.',
+  overviewNoWallets: 'Chưa có ví đang hoạt động.',
   reportsIntroduction: 'Hiểu những con số, chọn điều quan trọng',
   reportsDescription: 'Nhìn lại thu chi theo danh mục và theo từng tháng.',
   reportFilters: 'Bộ lọc báo cáo',

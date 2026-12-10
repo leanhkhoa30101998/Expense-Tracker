@@ -163,7 +163,21 @@ describe('authentication UI and guard', () => {
     expect(router.state.location.pathname).toBe('/');
   });
   it('clears pending/user caches and redirects immediately on an expired-session event', async () => {
-    vitest.spyOn(apiClient, 'request').mockResolvedValue(user);
+    vitest.spyOn(apiClient, 'request').mockImplementation((path) =>
+      Promise.resolve(
+        path.startsWith('/reports/by-category')
+          ? { categories: [], total: '0' }
+          : path.startsWith('/reports/monthly')
+            ? {
+                months: Array.from({ length: 12 }, (_, index) => ({
+                  month: index + 1,
+                  amount: '0',
+                })),
+                total: '0',
+              }
+            : user,
+      ),
+    );
     const { client, router } = await mount('/reports');
     await screen.findByRole('heading', { name: vi.reports, level: 1 });
     client.setQueryData(['wallets'], ['old-private-data']);

@@ -1,6 +1,40 @@
 import { formatVnd } from '@expense-tracker/shared';
 
 export const vi = {
+  reportsIntroduction: 'Hiểu những con số, chọn điều quan trọng',
+  reportsDescription: 'Nhìn lại thu chi theo danh mục và theo từng tháng.',
+  reportFilters: 'Bộ lọc báo cáo',
+  reportYear: 'Năm',
+  reportPeriod: 'Khoảng thời gian',
+  reportAllYear: 'Cả năm',
+  applyReportYear: 'Áp dụng',
+  invalidReportYear: 'Nhập năm từ 0001 đến 9999.',
+  reportChartMode: 'Kiểu biểu đồ',
+  reportByCategory: 'Theo danh mục',
+  reportByMonth: 'Theo tháng',
+  reportMonthLabel: 'Tháng',
+  reportAmount: 'Số tiền',
+  reportTotal: 'Tổng cộng',
+  reportPieChart: 'Biểu đồ tỷ trọng theo danh mục',
+  reportBarChart: 'Biểu đồ thu chi 12 tháng',
+  reportMonth: (month: number) => 'Tháng ' + month,
+  reportScope: (type: string, year: number, month?: number) =>
+    (type === 'EXPENSE' ? 'Chi' : 'Thu') +
+    ' · ' +
+    (month === undefined
+      ? 'Cả năm ' + String(year).padStart(4, '0')
+      : 'Tháng ' + month + '/' + String(year).padStart(4, '0')),
+  loadingReport: 'Đang tổng hợp báo cáo…',
+  loadingReportScope: (scope: string) => 'Đang tải ' + scope,
+  showingReportScope: (scope: string) => 'Đang hiển thị ' + scope,
+  reportFailedScope: (scope: string) => 'Chưa thể tải ' + scope,
+  emptyReport: 'Chưa có thu chi trong khoảng này',
+  emptyReportDescription: 'Những ghi chép của bạn sẽ được tổng hợp tại đây.',
+  reportCategoryChartDescription: 'Tỷ trọng theo danh mục. Số tiền đầy đủ ở bảng chi tiết.',
+  reportMonthlyChartDescription: (year: number) =>
+    'Cột thể hiện đủ 12 tháng của năm ' + String(year).padStart(4, '0') + '.',
+  reportCategoryTable: (scope: string) => 'Chi tiết danh mục · ' + scope,
+  reportMonthlyTable: (scope: string) => 'Chi tiết 12 tháng · ' + scope,
   transferWallets: 'Chuyển ví',
   transferDescription: 'Đưa tiền từ ví này sang ví khác của bạn.',
   transferFrom: 'Từ ví',

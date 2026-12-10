@@ -10,7 +10,7 @@ import { AuthGate } from '@/features/auth/AuthGate';
 import { AuthSessionBoundary } from '@/features/auth/AuthSessionBoundary';
 import { safeReturnTo } from '@/features/auth/return-to';
 import { Journal } from '@/routes/Journal';
-import { Placeholder } from '@/routes/Placeholder';
+import { Reports } from '@/routes/Reports';
 import { vi } from '@/lib/i18n/vi';
 
 const rootRoute = createRootRoute({
@@ -58,7 +58,7 @@ const walletsRoute = createRoute({
 const reportsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/reports',
-  component: () => <Placeholder title={vi.emptyReports} description={vi.emptyReportsDescription} />,
+  component: Reports,
 });
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,

@@ -154,7 +154,7 @@ expense-tracker/
       ├─ components/ui/           # shadcn
       ├─ components/layout/       # AppShell, BottomNav, NavRail, Sidebar, ResponsiveSheet, ThemeProvider
       ├─ components/              # CalendarMonth, MonthTotalsBar, DayTransactions, EditTransaction, TransactionForm, CategorySheet, category-icons, CategoryGrid, AmountInput, WalletSheet, WalletList, TransferForm, ReportChart
-      ├─ features/<name>/api.ts   # hook auth/stats/transactions/wallets/categories TanStack Query; auth có AuthGate/AuthSessionBoundary/profile/return-to
+      ├─ features/<name>/api.ts   # hook auth/stats/transactions/transfers/wallets/categories TanStack Query; auth có AuthGate/AuthSessionBoundary/profile/return-to
       ├─ lib/                     # api-client, auth-session, env, toast, query-client, i18n/vi.ts
       └─ styles/
 ```
@@ -392,7 +392,7 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 - [x] **4.3** `TransactionForm` trong `ResponsiveSheet`: tab Chi/Thu, `AmountInput`, `CategoryGrid`, ngày, ví, ghi chú; phím tắt `N`/`Esc` trên máy tính. *Nghiệm thu:* lưu xong invalidate transactions, stats, wallets, reports. *Review:* PASS; lint/typecheck/build và 376 tests đạt; 13 Playwright checks form/lịch/danh sách/shell đạt ở 390/820/1440, gồm tải/lỗi/rỗng, tiền lớn, retry key, giữ bản nháp qua Drawer/Dialog và phản hồi đến muộn. API local thật xác nhận ngày theo timezone, tạo Chi/Thu chính xác, mất phản hồi sau khi lưu rồi retry không trùng kể cả đổi viewport.
 - [x] **4.4** Quản lý danh mục (thêm/sửa tên-icon-màu, ẩn, kéo thả bằng `@dnd-kit` — hỗ trợ cả chuột và cảm ứng). *Nghiệm thu:* thứ tự giữ sau reload. *Review:* PASS; lint/typecheck/build và 382 tests đạt; 10 browser checks danh mục/form/shell đạt ở 390/820/1440. Keyboard, mouse và CDP touch/reload, lỗi lưu thứ tự, CRUD/ẩn/focus, bản nháp qua Drawer/Dialog và sáng/tối đã kiểm chứng. API local thật xác nhận màu/icon/bộ chọn cập nhật, ẩn giữ lịch sử 315.000 ₫ và thứ tự lưu đúng với cả 3 cách nhập.
 - [x] **4.5** Trang Ví: tổng + danh sách; thêm/sửa/ẩn ví, cho sửa số dư ban đầu kể cả khi đã có giao dịch. Trên máy tính hiện dạng lưới thẻ. *Nghiệm thu:* số liệu khớp API, hiển thị được số dư âm; ẩn ví hoặc sửa initialBalance cập nhật ngay danh sách ví, total và số dư trong panel tổng quan. *Review:* PASS; lint/typecheck/build và 388 tests đạt; 10 browser checks ví/form/shell đạt ở 390/820/1440, gồm signed BIGINT, tải/lỗi/rỗng, retry, ẩn/focus/reload và giữ bản nháp qua Drawer/Dialog. API local thật xác nhận số dư âm, sửa initialBalance sau chi cập nhật đúng chênh lệch, ẩn giữ lịch sử và tổng Thu/Chi không đổi. Invalidate stats/overview đã kiểm thử; panel được nối trực quan ở 4.8.
-- [ ] **4.6** `TransferForm`. *Nghiệm thu:* số dư hai ví cập nhật ngay.
+- [x] **4.6** `TransferForm`. *Nghiệm thu:* số dư hai ví cập nhật ngay. *Review:* PASS; lint/typecheck/build và 392 tests đạt; sau sửa focus chạy lại 92 tests frontend/build và 6 browser checks chuyển ví/ví đều đạt ở 390/820/1440. API local thật xác nhận chuyển từ ví âm, hai số dư đổi đúng, tổng số dư và Thu/Chi không đổi; mất phản hồi rồi resize/retry vẫn chỉ có một lần chuyển. Same-wallet/amount validation, bản nháp, key và focus đã kiểm chứng.
 - [ ] **4.7** Trang Báo cáo: bộ lọc, `ReportChart` (tròn/cột, hai biểu đồ cạnh nhau ở ≥ xl), trạng thái trống. *Nghiệm thu:* chọn "cả năm" hoạt động.
 - [ ] **4.8** Panel tổng quan máy tính từ `/stats/overview`. *Nghiệm thu:* chỉ hiện ở ≥ xl.
 

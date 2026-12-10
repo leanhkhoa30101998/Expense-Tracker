@@ -1,19 +1,27 @@
 import { useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
-import { Plus, Pencil, EyeOff } from 'lucide-react';
+import { ArrowLeftRight, Plus, Pencil, EyeOff } from 'lucide-react';
 import { formatVnd, type Wallet } from '@expense-tracker/shared';
 import { useWallets } from '@/features/wallets/api';
 import { CategoryIcon } from '@/components/category-icons';
 import { WalletSheet } from '@/components/WalletSheet';
+import { TransferForm } from '@/components/TransferForm';
 import { Button } from '@/components/ui/button';
 import { AsyncState } from '@/components/AsyncState';
 import { vi } from '@/lib/i18n/vi';
 
 export function Wallets() {
   const query = useWallets(),
-    writes = useIsMutating({ mutationKey: ['wallet-write'] });
+    walletWrites = useIsMutating({ mutationKey: ['wallet-write'] }),
+    transferWrites = useIsMutating({ mutationKey: ['transfer-write'] });
+  const writes = walletWrites + transferWrites;
   const rows = (query.data?.wallets ?? []).filter((wallet) => !wallet.archivedAt);
-  const [editor, setEditor] = useState<{ id: number; wallet?: Wallet; hide: boolean } | null>(null),
+  const [editor, setEditor] = useState<{
+      id: number;
+      kind: 'wallet' | 'transfer';
+      wallet?: Wallet;
+      hide: boolean;
+    } | null>(null),
     [open, setOpen] = useState(false);
   const generation = useRef(0),
     returnFocus = useRef<HTMLElement | null>(null),
@@ -21,12 +29,23 @@ export function Wallets() {
   function edit(target: HTMLElement, wallet?: Wallet, hide = false) {
     generation.current++;
     returnFocus.current = target;
-    setEditor({ id: generation.current, ...(wallet ? { wallet } : {}), hide });
+    setEditor({ id: generation.current, kind: 'wallet', ...(wallet ? { wallet } : {}), hide });
     setOpen(true);
   }
-  function close(removed = false) {
+  function transfer(target: HTMLElement) {
     generation.current++;
-    if (removed || !returnFocus.current?.isConnected) returnFocus.current = heading.current;
+    returnFocus.current = target;
+    setEditor({ id: generation.current, kind: 'transfer', hide: false });
+    setOpen(true);
+  }
+  function close(removed = false, completed = false) {
+    generation.current++;
+    if (
+      removed ||
+      !returnFocus.current?.isConnected ||
+      (!completed && returnFocus.current.hasAttribute('disabled'))
+    )
+      returnFocus.current = heading.current;
     setOpen(false);
   }
   return (
@@ -39,15 +58,36 @@ export function Wallets() {
           </h2>
           <p>{vi.walletsDescription}</p>
         </div>
-        <Button
-          className="category-add"
-          disabled={!!writes}
-          onClick={(event) => edit(event.currentTarget)}
-        >
-          <Plus aria-hidden="true" size={19} />
-          {vi.addWallet}
-        </Button>
+        <div className="wallet-toolbar">
+          <Button
+            variant="outline"
+            className="wallet-transfer-button"
+            disabled={!!writes || query.isPending || query.isError || rows.length < 2}
+            aria-describedby="wallet-transfer-guidance"
+            onClick={(event) => transfer(event.currentTarget)}
+          >
+            <ArrowLeftRight aria-hidden="true" size={18} />
+            {vi.transferWallets}
+          </Button>
+          <Button
+            className="category-add"
+            disabled={!!writes}
+            onClick={(event) => edit(event.currentTarget)}
+          >
+            <Plus aria-hidden="true" size={19} />
+            {vi.addWallet}
+          </Button>
+        </div>
       </section>
+      <p id="wallet-transfer-guidance" className="wallet-transfer-guidance">
+        {query.isPending
+          ? vi.transferLoadingGuidance
+          : query.isError
+            ? vi.transferErrorGuidance
+            : rows.length < 2
+              ? vi.transferNeedsWalletsDescription
+              : vi.transferPreservesTotals}
+      </p>
       {query.isPending ? (
         <AsyncState kind="loading" title={vi.loadingWallets} />
       ) : query.isError && !query.data ? (
@@ -132,18 +172,30 @@ export function Wallets() {
           )}
         </>
       )}
-      {editor && (
-        <WalletSheet
+      {editor?.kind === 'transfer' ? (
+        <TransferForm
           key={editor.id}
           open={open}
-          {...(editor.wallet ? { wallet: editor.wallet } : {})}
-          hide={editor.hide}
           returnFocusRef={returnFocus}
           onClose={() => close()}
-          onSaved={(removed) => {
-            if (generation.current === editor.id) close(removed);
+          onSaved={() => {
+            if (generation.current === editor.id) close(false, true);
           }}
         />
+      ) : (
+        editor && (
+          <WalletSheet
+            key={editor.id}
+            open={open}
+            {...(editor.wallet ? { wallet: editor.wallet } : {})}
+            hide={editor.hide}
+            returnFocusRef={returnFocus}
+            onClose={() => close()}
+            onSaved={(removed) => {
+              if (generation.current === editor.id) close(removed, true);
+            }}
+          />
+        )
       )}
     </div>
   );

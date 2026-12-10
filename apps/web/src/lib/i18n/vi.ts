@@ -1,6 +1,21 @@
 import { formatVnd } from '@expense-tracker/shared';
 
 export const vi = {
+  transferWallets: 'Chuyển ví',
+  transferDescription: 'Đưa tiền từ ví này sang ví khác của bạn.',
+  transferFrom: 'Từ ví',
+  transferTo: 'Đến ví',
+  transferSwap: 'Đổi ví nguồn và ví đích',
+  transferSubmit: 'Xác nhận chuyển',
+  transferPreservesTotals:
+    'Chuyển giữa các ví giữ nguyên tổng số dư và không tính là thu hoặc chi.',
+  transferFailed: 'Chưa thể xác nhận chuyển ví. Nội dung được giữ lại để bạn thử lại.',
+  transferChooseWallet: 'Chọn một ví đang hoạt động.',
+  transferSameWallet: 'Ví nhận cần khác ví chuyển.',
+  transferNeedsWallets: 'Cần ít nhất hai ví đang hoạt động',
+  transferNeedsWalletsDescription: 'Thêm một ví khác để chuyển tiền giữa những chiếc ví của bạn.',
+  transferLoadingGuidance: 'Đang tải số dư để chuyển ví…',
+  transferErrorGuidance: 'Cập nhật lại danh sách ví trước khi chuyển.',
   walletsIntroduction: 'Mỗi chiếc ví, một dự định',
   walletsDescription: 'Theo dõi số dư để chủ động cho những điều sắp tới.',
   totalActiveBalance: 'Tổng số dư ví đang hoạt động',

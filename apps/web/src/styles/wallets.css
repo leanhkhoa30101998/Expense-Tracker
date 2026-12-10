@@ -220,3 +220,103 @@
     margin-top: 18px;
   }
 }
+.wallet-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.wallet-transfer-button {
+  background: transparent;
+  color: var(--page-purple);
+  border-color: color-mix(in srgb, var(--page-purple) 25%, var(--shell-line));
+  border-radius: 12px;
+  min-height: 46px;
+  padding-inline: 17px;
+}
+.wallet-transfer-guidance {
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--page-muted);
+  margin: -8px 0 22px;
+  max-width: 600px;
+}
+.transfer-form > fieldset > label:first-of-type {
+  margin-top: 20px;
+}
+.transfer-wallets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.transfer-wallets > div {
+  min-width: 0;
+}
+.transfer-wallets label {
+  margin-top: 0;
+}
+.transfer-swap {
+  margin-top: 25px;
+  min-height: 46px;
+  color: var(--sheet-ink);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--sheet-ink) 18%, transparent);
+  border-radius: 11px;
+}
+.transfer-current-balance {
+  font-size: 10px;
+  color: var(--sheet-muted);
+  line-height: 1.7;
+  margin-top: 10px;
+}
+.transfer-current-balance strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.transfer-explanation {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  border: 1px solid color-mix(in srgb, var(--sheet-ink) 10%, transparent);
+  padding: 12px;
+  border-radius: 12px;
+  margin-top: 20px;
+  color: var(--sheet-muted);
+  font-size: 11px;
+  line-height: 1.8;
+}
+.transfer-explanation svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+@media (max-width: 767px) {
+  .wallet-toolbar {
+    margin-top: 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .wallet-toolbar .category-add {
+    margin-top: 0;
+  }
+  .wallet-transfer-button {
+    padding-inline: 10px;
+  }
+  .transfer-wallets {
+    grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .transfer-current-balance strong {
+    font-size: 11px;
+  }
+  .wallet-transfer-guidance {
+    margin-top: -5px;
+  }
+  .wallets-intro .wallet-toolbar {
+    width: 100%;
+  }
+}

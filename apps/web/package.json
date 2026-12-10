@@ -8,7 +8,9 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:pwa": "playwright test -c playwright.pwa.config.ts",
+    "pwa:assets": "node scripts/generate-pwa-assets.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",
@@ -40,6 +42,7 @@
     "@vitejs/plugin-react": "^5.2.0",
     "jsdom": "^26.1.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^7.3.8"
+    "vite": "^7.3.8",
+    "vite-plugin-pwa": "2.0.0"
   }
 }

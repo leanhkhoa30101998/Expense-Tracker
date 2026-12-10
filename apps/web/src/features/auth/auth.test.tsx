@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -33,6 +33,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
   for (const client of clients) client.clear();
   clients.length = 0;
   vitest.restoreAllMocks();
@@ -241,6 +242,23 @@ describe('authentication UI and guard', () => {
       '/auth/logout',
       expect.objectContaining({ method: 'POST', body: {} }),
     );
+  });
+  it('shows a useful cold offline shell and resumes session verification on reconnect', async () => {
+    const online = vitest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    onlineManager.setOnline(false);
+    vitest
+      .spyOn(apiClient, 'request')
+      .mockImplementation((path) =>
+        Promise.resolve(path === '/wallets' ? { wallets: [], total: '0' } : user),
+      );
+    await mount('/wallets');
+    expect(await screen.findByText(vi.offlineSessionTitle)).toBeTruthy();
+    expect(screen.queryByText('0 ₫')).toBeNull();
+    online.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(await screen.findByRole('heading', { name: vi.wallets, level: 1 })).toBeTruthy();
   });
   it('shows a generic retry state when OAuth is missing and never exposes dev-login', async () => {
     vitest.stubEnv('VITE_GOOGLE_CLIENT_ID', '');

@@ -1,0 +1,89 @@
+.pwa-status-region {
+  position: fixed;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  left: 16px;
+  right: 16px;
+  z-index: 45;
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+}
+.pwa-notice {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 580px;
+  margin: 0 auto;
+  padding: 13px 15px;
+  border: 1px solid var(--shell-line);
+  border-radius: 14px;
+  background: var(--page-surface);
+  color: var(--page-ink);
+  box-shadow: 0 10px 28px #25183720;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.pwa-notice > svg {
+  flex-shrink: 0;
+  color: var(--page-purple);
+}
+.pwa-notice > span {
+  min-width: 0;
+}
+.pwa-update {
+  flex-wrap: wrap;
+}
+.pwa-update > span {
+  flex: 1;
+  min-width: 200px;
+}
+.pwa-update button {
+  min-height: 44px;
+  background: #6951a3;
+  color: white;
+  border-radius: 10px;
+}
+.pwa-settings > button,
+.pwa-settings > div > button {
+  margin-top: 14px;
+  background: transparent;
+  color: var(--page-ink);
+  border-color: var(--shell-line);
+  min-height: 44px;
+}
+.pwa-settings details {
+  margin-top: 16px;
+}
+.pwa-settings summary {
+  min-height: 44px;
+  display: list-item;
+  align-content: center;
+  cursor: pointer;
+  color: var(--page-purple);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.pwa-settings details p {
+  padding: 6px 0;
+  font-size: 12px;
+  line-height: 1.9;
+}
+.pwa-settings > p:last-child {
+  margin-top: 12px;
+  font-size: 11px;
+  line-height: 1.8;
+}
+@media (min-width: 768px) {
+  .pwa-status-region {
+    bottom: 22px;
+    left: 110px;
+    right: 22px;
+  }
+  .pwa-notice {
+    margin-right: 0;
+  }
+  .pwa-update > span {
+    max-width: 340px;
+  }
+}

@@ -153,7 +153,7 @@ expense-tracker/
       ├─ routes/                  # /login, /, /wallets, /reports, /settings, /categories
       ├─ components/ui/           # shadcn
       ├─ components/layout/       # AppShell, BottomNav, NavRail, Sidebar, ResponsiveSheet, ThemeProvider
-      ├─ components/              # CalendarMonth, MonthTotalsBar, DayTransactions, EditTransaction, TransactionForm, CategorySheet, category-icons, CategoryGrid, AmountInput, WalletSheet, WalletList, TransferForm, ReportChart, report-model, OverviewPanel
+      ├─ components/              # CalendarMonth, MonthTotalsBar, DayTransactions, EditTransaction, TransactionForm, CategorySheet, category-icons, CategoryGrid, AmountInput, WalletSheet, WalletList, TransferForm, ReportChart, report-model, OverviewPanel, PwaStatus
       ├─ features/<name>/api.ts   # hook auth/stats/transactions/transfers/wallets/categories TanStack Query; auth có AuthGate/AuthSessionBoundary/profile/return-to
       ├─ lib/                     # api-client, auth-session, env, toast, query-client, i18n/vi.ts
       └─ styles/
@@ -397,7 +397,7 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 - [x] **4.8** Panel tổng quan máy tính từ `/stats/overview`. *Nghiệm thu:* chỉ hiện ở ≥ xl. *Review:* PASS; lint/typecheck/build và 405 tests đạt; 3 Playwright checks Tổng quan và 9 kiểm tra hồi quy lịch/danh sách/form đạt ở 390/820/1440. Boundary 1279→1280 không gọi query dưới xl, snapshot đúng nhãn tháng khi tải/lỗi, rỗng, tiền lớn và danh mục đã ẩn đã kiểm chứng. API local thật xác nhận sửa initialBalance, chuyển ví, ẩn ví và thêm khoản chi cập nhật panel đúng số dư/Thu/Chi; sáng/tối không tràn ngang.
 
 ### Phase 5 — Hoàn thiện & phát hành v1.0 (≈ 1,5 ngày)
-- [ ] **5.1** PWA (manifest, icon maskable, offline shell, splash). *Nghiệm thu:* cài được trên Android Chrome và iOS Safari.
+- [ ] **5.1** PWA (manifest, icon maskable, offline shell, splash). *Nghiệm thu:* cài được trên Android Chrome và iOS Safari. *Review local:* PASS; lint/typecheck/build và 411 tests đạt, 3 Playwright production checks ở 390/820/1440 đạt. Chromium CDP không báo lỗi manifest/installability; cache thực chỉ có shell/icon công khai, offline deep URL và tự phục hồi với API thật đạt. Worker cập nhật thật qua hai tab giữ bản nháp và chỉ reload tab đã xác nhận. **Còn chờ:** chủ dự án kiểm tra cài/khởi động trên Android và iPhone/iPad khi có URL HTTPS ở 5.5; chưa tick thay cho kiểm chứng thiết bị. Tiếp tục các mục độc lập trong lúc chờ môi trường này.
 - [ ] **5.2** Playwright E2E ở 3 viewport: đăng nhập → thêm chi → thấy trên lịch → chuyển ví → báo cáo. *Nghiệm thu:* xanh trong CI.
 - [ ] **5.3** Bảo mật & truy cập: cookie Secure ở prod, không log token, kiểm tra tương phản và điều hướng bàn phím. *Nghiệm thu:* Lighthouse Accessibility ≥ 90.
 - [ ] **5.4** Chuẩn bị cho serverless: tách `app.ts` thành entrypoint Vercel cho Fastify; Prisma dùng Neon pooled connection + `@prisma/adapter-neon`; cấu hình migration chỉ trong pipeline API theo mục 12.4. *Nghiệm thu:* `vercel dev` chạy API local được; kiểm tra cấu hình bảo đảm web build không migrate và preview không nhận credentials production.

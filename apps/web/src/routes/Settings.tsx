@@ -3,6 +3,7 @@ import { Tags, ArrowRight, LogOut, UserRound } from 'lucide-react';
 import { useMe, useLogout } from '@/features/auth/api';
 import { profileInitials } from '@/features/auth/profile';
 import { ThemeToggle } from '@/components/layout/ThemeProvider';
+import { PwaSettings } from '@/components/PwaStatus';
 import { Button } from '@/components/ui/button';
 import { vi } from '@/lib/i18n/vi';
 
@@ -38,6 +39,7 @@ export function Settings() {
         </div>
         <ThemeToggle />
       </section>
+      <PwaSettings />
       <section className="settings-card">
         <h2>{vi.session}</h2>
         <p>{vi.logoutDescription}</p>

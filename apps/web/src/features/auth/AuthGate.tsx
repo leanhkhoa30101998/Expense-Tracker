@@ -5,6 +5,7 @@ import { ApiError } from '@/lib/api-client';
 import { authSession } from '@/lib/auth-session';
 import { vi } from '@/lib/i18n/vi';
 import { useMe } from './api';
+import { useOnlineStatus } from '@/platform/pwa';
 import { safeReturnTo } from './return-to';
 
 export function SessionLoading({ name }: { name?: string }) {
@@ -25,12 +26,23 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const expired = useSyncExternalStore(authSession.subscribe, authSession.getSnapshot, () => false);
   const path = useRouterState({ select: (state) => state.location.pathname });
   const me = useMe(!expired);
+  const online = useOnlineStatus();
   if (expired || (me.error instanceof ApiError && me.error.status === 401)) {
     // The protected layout remains mounted while navigation commits. Don't replace
     // the original return target with / when the destination is already /login.
     if (path === '/login') return <SessionLoading />;
     return <Navigate to="/login" search={{ returnTo: safeReturnTo(path) }} replace />;
   }
+  if (me.isPending && !online)
+    return (
+      <main className="session-screen">
+        <AsyncState
+          kind="empty"
+          title={vi.offlineSessionTitle}
+          description={vi.offlineSessionDescription}
+        />
+      </main>
+    );
   if (me.isPending) return <SessionLoading />;
   if (me.isError)
     return (

@@ -1,6 +1,27 @@
 import { formatVnd } from '@expense-tracker/shared';
 
 export const vi = {
+  offlineNotice: 'Bạn đang mất kết nối. Cần có mạng để xem dữ liệu mới và lưu thay đổi.',
+  reconnectedNotice: 'Đã có kết nối trở lại. Dữ liệu đang được cập nhật.',
+  offlineSessionTitle: 'Kết nối để mở sổ của bạn',
+  offlineSessionDescription:
+    'Ứng dụng đã mở được, nhưng cần có mạng để xác nhận đăng nhập và xem dữ liệu thu chi.',
+  updateReady: 'Có phiên bản mới sẵn sàng. Cập nhật sẽ tải lại ứng dụng.',
+  updateAfterDraft: 'Có phiên bản mới. Hoàn tất hoặc đóng bản nháp trước khi cập nhật.',
+  updateNow: 'Cập nhật ngay',
+  installFailed:
+    'Chưa thể mở cài đặt ứng dụng. Bạn có thể thử lại hoặc làm theo hướng dẫn bên dưới.',
+  installApp: 'Cài ứng dụng',
+  installDescription: 'Đưa Sổ Chi Tiêu lên màn hình chính để mở nhanh như một ứng dụng.',
+  appInstalled: 'Sổ Chi Tiêu đang được mở ở chế độ ứng dụng.',
+  installHelp: 'Hướng dẫn cài trên điện thoại',
+  installAndroid:
+    'Android Chrome: mở menu trình duyệt, chọn Cài đặt ứng dụng hoặc Thêm vào màn hình chính.',
+  installIos: 'iPhone/iPad Safari: chạm Chia sẻ, chọn Thêm vào Màn hình chính rồi xác nhận Thêm.',
+  offlineShellReady:
+    'Bạn có thể mở ứng dụng khi mất mạng. Dữ liệu thu chi cần kết nối và không được lưu ngoại tuyến.',
+  onlineRequired: 'Cần kết nối để xem và lưu dữ liệu thu chi.',
+  pwaSetupFailed: 'Chưa thể chuẩn bị chế độ ứng dụng. Vui lòng thử lại khi có mạng.',
   overviewLoading: 'Đang tổng hợp tháng…',
   overviewLoadingMonth: (month: string) =>
     'Đang tải tổng quan ' + month.slice(5) + '/' + month.slice(0, 4),

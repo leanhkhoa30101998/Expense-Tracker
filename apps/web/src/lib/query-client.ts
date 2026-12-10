@@ -4,6 +4,7 @@ import { ApiError } from './api-client';
 export function createQueryClient() {
   return new QueryClient({
     defaultOptions: {
+      mutations: { networkMode: 'always', retry: false },
       queries: {
         staleTime: 30_000,
         retry: (count, error) =>

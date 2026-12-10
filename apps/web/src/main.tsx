@@ -13,6 +13,7 @@ import './styles/categories.css';
 import './styles/wallets.css';
 import './styles/reports.css';
 import './styles/overview.css';
+import './styles/pwa.css';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Không tìm thấy phần tử root.');

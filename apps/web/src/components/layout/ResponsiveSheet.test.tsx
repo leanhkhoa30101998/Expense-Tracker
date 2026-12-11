@@ -51,6 +51,7 @@ describe('ResponsiveSheet', () => {
       const dialog = await screen.findByRole('dialog', { name: 'Tiêu đề' });
       expect(dialog.getAttribute('aria-describedby')).toBeTruthy();
       expect(dialog.getAttribute('data-slot')).toBe(desktop ? 'dialog-content' : 'drawer-content');
+      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
       screen.getByRole('button', { name: 'Hoàn tất' }).focus();
       await user.keyboard('{Enter}');
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

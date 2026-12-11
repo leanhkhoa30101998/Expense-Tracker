@@ -71,6 +71,9 @@ describe('CalendarMonth', () => {
     expect(today.getAttribute('aria-current')).toBe('date');
     expect(today.textContent).toContain('−566k');
     expect(today.textContent).toContain('+1,2tr');
+    expect(today.getAttribute('aria-label')).toContain('9 −566k +1,2tr');
+    expect(today.getAttribute('aria-label')).toContain('566.000 ₫');
+    expect(today.getAttribute('aria-label')).toContain('1.200.000 ₫');
     const next = screen.getByRole('button', { name: vi.calendarDate('2026-12-10', '0', '0') });
     await userEvent.setup().click(next);
     expect(next.parentElement?.getAttribute('aria-selected')).toBe('true');

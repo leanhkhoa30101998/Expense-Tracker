@@ -128,7 +128,9 @@ test('day list states, cursor retry, edit and delete restore focus', async ({
   await page.screenshot({ path: info.outputPath('day-error.png'), fullPage: true });
   fail = false;
   await page.getByRole('button', { name: vi.retry, exact: true }).click();
-  const row = page.getByRole('button', { name: vi.editTransactionLabel('Ăn uống', '315.000 ₫') });
+  const row = page
+    .getByRole('button', { name: new RegExp('^' + vi.editEntry) })
+    .filter({ hasText: '315.000 ₫' });
   await expect(row).toBeVisible();
   await page.getByRole('button', { name: vi.loadMore }).click();
   await expect(page.getByText(vi.moreTransactionsFailed)).toBeVisible();
@@ -150,9 +152,9 @@ test('day list states, cursor retry, edit and delete restore focus', async ({
   await page.screenshot({ path: info.outputPath('day-edit.png'), fullPage: true });
   await page.getByRole('button', { name: vi.saveChanges }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const updated = page.getByRole('button', {
-    name: vi.editTransactionLabel('Ăn uống', '350.000 ₫'),
-  });
+  const updated = page
+    .getByRole('button', { name: new RegExp('^' + vi.editEntry) })
+    .filter({ hasText: '350.000 ₫' });
   await expect(updated).toBeFocused();
   await expect(page.getByRole('region', { name: vi.totalsForMonth('2026-12') })).toContainText(
     '350.000 ₫',

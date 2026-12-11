@@ -2,7 +2,7 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
-import Fastify from 'fastify';
+import Fastify, { type FastifyLoggerOptions } from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
@@ -45,6 +45,8 @@ import { getPrismaClient, type Database } from './plugins/prisma.js';
 interface AppOptions {
   config?: Env;
   logger?: boolean;
+  /** Controlled destination for actual logger assertions; never supplied by HTTP input. */
+  logStream?: FastifyLoggerOptions['stream'];
   /** Tests inject a client bound to the guarded *_test database. */
   prisma?: Database;
   /** Tests inject a fake; production verifies with Google. */
@@ -59,6 +61,24 @@ export function buildApp(options: AppOptions = {}) {
         ? {
             level: config.LOG_LEVEL,
             redact: ['req.headers.authorization', 'req.headers.cookie', 'req.body', 'res.headers'],
+            ...(options.logStream ? { stream: options.logStream } : {}),
+            serializers: {
+              req(request) {
+                // URLs, parameters, host and query strings can all contain credentials.
+                // Log only trusted routing metadata, including for unmatched requests.
+                return {
+                  method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].includes(
+                    request.method,
+                  )
+                    ? request.method
+                    : 'OTHER',
+                  route: request.routeOptions.url ?? '[unmatched]',
+                };
+              },
+              res(reply) {
+                return { statusCode: reply.statusCode };
+              },
+            },
           }
         : false,
   });

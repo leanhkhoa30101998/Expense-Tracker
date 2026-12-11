@@ -16,6 +16,11 @@
     outline-offset: 4px;
   }
 }
+@media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(160px + env(safe-area-inset-bottom));
+  }
+}
 .app-theme {
   --page-ink: #29243c;
   --page-muted: #706b7e;
@@ -39,6 +44,17 @@
 .app-theme [data-slot='button'] {
   min-width: 44px;
   min-height: 44px;
+}
+.app-theme :focus-visible {
+  outline: 3px solid var(--page-purple);
+  outline-offset: 3px;
+}
+.responsive-sheet :focus-visible {
+  outline: 3px solid #6951a3;
+  outline-offset: 3px;
+}
+.responsive-sheet.dark :focus-visible {
+  outline-color: #c0a3fa;
 }
 .foundation {
   max-width: 1280px;

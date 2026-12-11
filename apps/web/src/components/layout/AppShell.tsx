@@ -75,7 +75,7 @@ export function AppShell() {
             </Button>
           </div>
         </header>
-        <main id="main-content" className="shell-main">
+        <main id="main-content" className="shell-main" tabIndex={-1}>
           <Outlet />
         </main>
         <footer className="shell-footer">{vi.tagline}</footer>

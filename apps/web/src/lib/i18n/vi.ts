@@ -1,4 +1,4 @@
-import { formatVnd } from '@expense-tracker/shared';
+import { formatVnd, formatVndShort } from '@expense-tracker/shared';
 
 export const vi = {
   offlineNotice: 'Bạn đang mất kết nối. Cần có mạng để xem dữ liệu mới và lưu thay đổi.',
@@ -236,7 +236,6 @@ export const vi = {
     `Đang hiển thị ngày ${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}.`,
   transactionsFailed: 'Chưa thể tải ghi chép. Vui lòng thử lại.',
   emptyTransactionsDescription: 'Những khoản thu chi của ngày này sẽ xuất hiện ở đây.',
-  editTransactionLabel: (category: string, amount: string) => `Sửa ${category}, ${amount}`,
   moreTransactionsFailed: 'Chưa thể tải thêm ghi chép. Các khoản đã tải vẫn được giữ lại.',
   loadMore: 'Xem thêm ghi chép',
   loadingMore: 'Đang tải thêm…',
@@ -247,8 +246,30 @@ export const vi = {
   nextYear: 'Năm sau',
   monthTitle: (month: string) => `Tháng ${Number(month.slice(5, 7))} · ${month.slice(0, 4)}`,
   dateTitle: (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`,
-  calendarDate: (date: string, expense: string, income: string) =>
-    `Ngày ${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}. Chi ${formatVnd(BigInt(expense))}. Thu ${formatVnd(BigInt(income))}.`,
+  calendarDate: (date: string, expense: string, income: string) => {
+    const day = String(Number(date.slice(8, 10)));
+    const visible = [
+      day,
+      BigInt(expense) > 0n ? '−' + formatVndShort(BigInt(expense)) : '',
+      BigInt(income) > 0n ? '+' + formatVndShort(BigInt(income)) : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return (
+      visible +
+      '. Ngày ' +
+      day +
+      '/' +
+      date.slice(5, 7) +
+      '/' +
+      date.slice(0, 4) +
+      '. Chi ' +
+      formatVnd(BigInt(expense)) +
+      '. Thu ' +
+      formatVnd(BigInt(income)) +
+      '.'
+    );
+  },
   expense: 'Chi',
   income: 'Thu',
   totalExpense: 'Tổng chi',

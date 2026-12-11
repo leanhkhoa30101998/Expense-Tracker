@@ -82,6 +82,9 @@ it('keeps loaded rows on cursor failure, retries that cursor, and disables previ
   const { changeDate } = mount();
   const user = userEvent.setup();
   await screen.findByText('Bữa trưa');
+  expect(
+    screen.getByRole('button', { name: /^Sửa ghi chép.*Ăn uống.*Bữa trưa.*Tiền mặt.*−315\.000/ }),
+  ).toBeTruthy();
   await user.click(screen.getByRole('button', { name: vi.loadMore }));
   await screen.findByText(vi.moreTransactionsFailed);
   expect(screen.getByText('Bữa trưa')).toBeTruthy();

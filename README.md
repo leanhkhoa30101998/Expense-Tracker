@@ -2,7 +2,13 @@
 
 Ứng dụng theo dõi thu chi cá nhân. Phạm vi và các task nằm trong [PROJECT.md](PROJECT.md).
 
-Yêu cầu: Node.js 22 (từ 22.12) và pnpm 10. Phiên bản pnpm được cố định trong `package.json`.
+Yêu cầu: Node.js 22 (từ 22.19, tương thích Lighthouse 13.8) và pnpm 10. Phiên bản pnpm được cố định trong `package.json`.
+
+Kiểm tra truy cập (5.3): `pnpm --filter web audit:a11y baseline` ghi nhận trước sửa; `pnpm --filter web audit:a11y final` kiểm tra lại trên web local port 5173 và API thật port 3001. Có thể thay web origin loopback bằng `A11Y_WEB_ORIGIN`. Script dùng Lighthouse 13.8.0 snapshot, một profile Chromium tạm, `disableStorageReset` và người dùng kiểm thử riêng; tạo dữ liệu mẫu qua API, giữ đăng nhập trong 24 trường hợp (6 route × mobile/desktop × sáng/tối). Không lưu cookie, token hoặc báo cáo Lighthouse thô. Summary đã lọc nằm trong `apps/web/node_modules/a11y/`, không đưa vào Git. Lượt final thất bại nếu điểm dưới 90 hoặc còn bất kỳ lỗi audit, kể cả lỗi không tính điểm. Đây là kiểm tra accessibility, không thay thế đo performance hoặc nghiệm thu cài đặt thiết bị thật.
+
+Baseline trước sửa: 24 trường hợp, điểm 96–100; phát hiện nhãn biểu đồ thiếu role và tên truy cập không chứa đầy đủ nhãn nhìn thấy của ngày/giao dịch. Không có lỗi tương phản màu trong 24 snapshot. Kiểm tra bàn phím riêng bằng `pnpm --filter web exec playwright test e2e/accessibility.spec.ts` với API local thật: skip link, focus trong modal/khôi phục sau Escape, outline sáng/tối, nhập giao dịch, sắp xếp danh mục và tooltip biểu đồ 12 tháng bằng phím mũi tên. Lượt Lighthouse production cuối được reviewer chạy sau full build.
+
+Nghiệm thu 11/12/2026: `audit:a11y production-final` trên build production đạt 100/100 ở đủ 24 trường hợp, không còn lỗi audit. 12 kiểm tra production và 3 kiểm tra focus cuối đều đạt; biểu đồ/tooltip trên điện thoại nằm phía trên bottom nav và FAB. Script chờ dữ liệu DOM thành công, font và hai frame thay cho chờ mạng rảnh; summary chỉ giữ route/viewport/theme/điểm/lỗi đã lọc. Logger thực đã xác minh không ghi sentinel query, header, cookie, body hoặc lỗi nội bộ; chỉ ghi phương thức, route template và trạng thái.
 
 ```sh
 pnpm install

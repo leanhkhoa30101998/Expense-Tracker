@@ -33,7 +33,7 @@ function ExactTooltip({
         ? vi.reportMonth(row.month)
         : '';
   return (
-    <div className="report-tooltip">
+    <div className="report-tooltip" role="status" aria-live="polite" aria-atomic="true">
       <p>{title}</p>
       <strong>{formatVnd(BigInt(row.amount))}</strong>
     </div>
@@ -43,6 +43,7 @@ export function CategoryReportChart({ report }: { report: CategoryReportResponse
   const data = categoryChartData(report);
   return (
     <ChartContainer
+      role="group"
       config={config}
       className="report-chart-container"
       aria-label={vi.reportPieChart}
@@ -79,6 +80,7 @@ export function MonthlyReportChart({
     <ChartContainer
       config={config}
       className="report-chart-container report-bar-chart"
+      role="group"
       aria-label={vi.reportBarChart}
     >
       <BarChart accessibilityLayer data={data} margin={{ left: 0, right: 12, top: 20, bottom: 0 }}>

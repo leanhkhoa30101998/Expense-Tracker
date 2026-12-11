@@ -68,7 +68,7 @@ export function ResponsiveSheet({
       </Dialog>
     );
   return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
+    <Drawer open={open} onOpenChange={onOpenChange} autoFocus>
       <DrawerContent className={className} onCloseAutoFocus={restoreFocus}>
         <DrawerHeader>
           <DrawerTitle>{title}</DrawerTitle>

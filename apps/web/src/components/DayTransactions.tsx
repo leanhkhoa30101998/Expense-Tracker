@@ -143,10 +143,6 @@ export function DayTransactions({
                     type="button"
                     className="transaction-row"
                     disabled={stale}
-                    aria-label={vi.editTransactionLabel(
-                      transaction.category.name,
-                      formatVnd(BigInt(transaction.amount)),
-                    )}
                     onClick={(event) => {
                       generation.current++;
                       returnFocus.current = event.currentTarget;
@@ -154,6 +150,7 @@ export function DayTransactions({
                       setConfirming(false);
                     }}
                   >
+                    <span className="sr-only">{vi.editEntry} </span>
                     <span
                       className={`transaction-type-icon ${transaction.type === 'EXPENSE' ? 'expense' : 'income'}`}
                     >

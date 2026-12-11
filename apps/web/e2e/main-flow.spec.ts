@@ -37,7 +37,9 @@ test('real API: login → expense → calendar → transfer → reports', async 
   const totals = page.getByRole('region', { name: vi.totalsForMonth('2026-12') });
   await expect(totals).toContainText('315.000 ₫');
   await expect(
-    page.getByRole('button', { name: vi.editTransactionLabel('Ăn uống', '315.000 ₫') }),
+    page
+      .getByRole('button', { name: new RegExp('^' + vi.editEntry) })
+      .filter({ hasText: '315.000 ₫' }),
   ).toBeVisible();
   await page.reload();
   await expect(totals).toContainText('315.000 ₫');

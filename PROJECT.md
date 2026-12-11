@@ -124,7 +124,8 @@ Tính năng chỉ gọi các interface này, không gọi thẳng `window`, `loc
 
 ```
 expense-tracker/
-├─ .github/workflows/ci.yml
+├─ .github/workflows/ci.yml       # checks + real API E2E matrix (3 viewport)
+├─ scripts/run-main-flow.mjs      # local-only CI API lifecycle/readiness/cleanup
 ├─ CLAUDE.md / AGENTS.md (symlink) / PROJECT.md / README.md
 ├─ eslint.config.mjs, eslint-platform-boundary.mjs, eslint-platform-boundary.d.mts
 ├─ docker-compose.yml, package.json, pnpm-workspace.yaml, .env.example
@@ -145,7 +146,7 @@ expense-tracker/
 │     └─ lib/           # dates, errors, google-verify, tokens (JWT/refresh), test-app (helper test)
 └─ apps/web/
    ├─ index.html, vite.config.ts, components.json, tsconfig.json, playwright.config.ts
-   ├─ e2e/                       # responsive shell, auth 2 tab, calendar/day/form states; business flows thêm ở 5.2
+   ├─ e2e/                       # responsive shell, auth 2 tab, calendar/day/form states; main-flow API thật (5.2); pwa.spec riêng production
    ├─ capacitor.config.ts         # thêm ở v1.2
    └─ src/
       ├─ main.tsx, router.tsx      # React entrypoint, code-based TanStack routes

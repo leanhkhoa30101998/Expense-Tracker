@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test:e2e": "playwright test",
     "test:pwa": "playwright test -c playwright.pwa.config.ts",
-    "pwa:assets": "node scripts/generate-pwa-assets.mjs"
+    "pwa:assets": "node scripts/generate-pwa-assets.mjs",
+    "test:main-flow": "playwright test e2e/main-flow.spec.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

@@ -1,35 +1,31 @@
-name: API migration (manual preparation)
+name: Production API and web release
 
-# No push/PR trigger and no deployment yet: cloud setup and release wiring belong to 5.5.
+# Preview stays disabled until isolated credentials and reviewed PR artifacts exist.
 on:
   workflow_dispatch:
-    inputs:
-      target:
-        description: Environment-scoped API database
-        required: true
-        type: choice
-        options: [preview, production]
-      pr_number:
-        description: Open PR number (preview only; applies reviewed main schema)
-        required: false
-        type: string
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
-  group: api-migrate-${{ inputs.target }}-${{ inputs.pr_number || 'main' }}
+  group: production-release
   cancel-in-progress: false
 
 jobs:
-  migrate:
+  release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: ${{ inputs.target == 'production' && 'api-production' || 'api-preview' }}
+    timeout-minutes: 25
+    environment: api-production
+    env:
+      RELEASE_TARGET: production
+      RELEASE_SHA: ${{ github.sha }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_API_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
+      VERCEL_WEB_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
+      WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
+      VERCEL_TELEMETRY_DISABLED: '1'
     steps:
-      # Always trusted main code. Never install or execute a PR checkout with DB secrets.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
@@ -40,11 +36,20 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Verify live Neon branch and migrate API database
+      - name: Verify real project ownership and literal web domain before release
+        run: pnpm exec tsx apps/api/src/release.ts verify-projects
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Prepare API build without secrets or environment pull
+        run: pnpm exec tsx apps/api/src/release.ts prepare-api
+      - name: Build self-contained API from immutable release SHA
+        run: pnpm dlx vercel@65.0.0 build --prod --standalone
+      - name: Check packaged API and pin Singapore region before migration
+        run: node scripts/check-serverless-build.mjs
+      - name: Verify live production Neon identity and migrate this release schema
         run: pnpm --filter api db:deploy
         env:
-          MIGRATION_TARGET: ${{ inputs.target }}
-          PR_NUMBER: ${{ inputs.pr_number }}
+          MIGRATION_TARGET: production
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DIRECT_URL: ${{ secrets.DIRECT_URL }}
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
@@ -52,3 +57,41 @@ jobs:
           NEON_BRANCH_ID: ${{ vars.NEON_BRANCH_ID }}
           NEON_ENDPOINT_ID: ${{ vars.NEON_ENDPOINT_ID }}
           GITHUB_TOKEN: ${{ github.token }}
+      # --env NAME reads process.env inside the CLI; secret values never enter arguments.
+      - name: Deploy prebuilt API after successful migration
+        run: >-
+          pnpm dlx vercel@65.0.0 deploy --prebuilt --prod --yes --regions sin1
+          --env DATABASE_URL --env JWT_SECRET --env GOOGLE_CLIENT_IDS --env WEB_ORIGIN --env NODE_ENV
+          --meta releaseSha=${{ github.sha }} --meta releaseComponent=api
+          > node_modules/release-api-url.txt
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          GOOGLE_CLIENT_IDS: ${{ vars.GOOGLE_CLIENT_IDS }}
+          NODE_ENV: production
+      - name: Read immutable API deployment URL
+        run: |
+          API_URL="$(cat node_modules/release-api-url.txt)"
+          if [[ ! "$API_URL" =~ ^https://[a-z0-9-]+\.vercel\.app$ ]]; then
+            echo 'API deployment did not return one HTTPS Vercel URL.' >&2
+            exit 1
+          fi
+          printf 'API_DEPLOYMENT_URL=%s\n' "$API_URL" >> "$GITHUB_ENV"
+      - name: Verify API deployment project, state and immutable SHA
+        run: pnpm exec tsx apps/api/src/release.ts verify-api
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Build frontend only without database or deployment credentials
+        run: pnpm --filter @expense-tracker/shared build && pnpm --filter web build
+        env:
+          VITE_API_URL: ${{ vars.WEB_ORIGIN }}/api/v1
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+      - name: Package static web with verified API rewrite and SPA fallback
+        run: pnpm exec tsx apps/api/src/release.ts prepare-web
+      - name: Publish prebuilt web for same immutable SHA
+        run: >-
+          pnpm dlx vercel@65.0.0 deploy --prebuilt --prod --yes
+          --meta releaseSha=${{ github.sha }} --meta releaseComponent=web
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

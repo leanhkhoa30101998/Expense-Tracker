@@ -302,40 +302,21 @@ CI matrix ba viewport dùng ba runner/Postgres service/API riêng với DB expen
 
 Ảnh luồng chi/báo cáo, trace lỗi và log API được upload theo viewport với retention 3 ngày; không cần tăng rate-limit auth 10/phút. PWA production giữ `test:pwa`/config 5174 riêng, không gộp vào main-flow hay xem mockPWA là API thật.
 
-## API serverless (chuẩn bị task 5.4)
+## API serverless và triển khai
 
-`apps/api/src/app.ts` xuất Node HTTP handler cho Vercel, chờ Fastify singleton sẵn sàng rồi chuyển request vào server nội bộ; `build-app.ts` giữ factory dùng trong test,
-`server.ts` chỉ listen local. Prisma là singleton từng instance, không disconnect sau từng request.
-URL Neon runtime phải là pooled `ep-...-pooler...neon.tech` với `sslmode=require`; adapter Neon
-7.10.1 giữ interactive transactions. Local và test PostgreSQL tiếp tục dùng adapter pg.
+`apps/api/src/app.ts` xuất Node HTTP handler cho Vercel, chờ Fastify singleton rồi chuyển request
+vào server nội bộ; `build-app.ts` là factory, `server.ts` chỉ listen local. Prisma singleton dùng
+`@prisma/adapter-neon` 7.10.1 cho pooled Neon TLS URL, adapter pg cho local/test PostgreSQL.
 
-Sau khi generate client và build shared, từ thư mục `apps/api` chạy `vercel dev --local --listen 3002`
-với Node 22 và các biến API local đã export (không tự đọc `.env` root như `pnpm dev`). `--local`
-không link project hay tạo tài nguyên cloud; không chạy lệnh deploy ở task 5.4. `vercel.json`
-chọn Fastify và tắt devCommand để kiểm chứng chính entrypoint, thay vì chạy listener local.
+Local không tạo cloud: từ `apps/api` dùng Vercel CLI 65.0.0 `vercel dev --local --listen 3002` với
+API env đã export. `vercel.json` chọn Fastify và tắt devCommand để kiểm chứng entrypoint thực.
 
-Đã kiểm chứng bằng Vercel CLI 65.0.0 trên Node 22.21.1: health, auth guard, dev-login,
-ghi/đọc PostgreSQL, số dư `-9007199254740993` chính xác và ẩn ví đều đạt qua cổng 3002.
-Trên máy Windows kiểm chứng, CLI native 68/69 lỗi tạo symlink khi cài runtime; CLI 65 dạng
-JavaScript chạy được với `--local`, không cần đăng nhập hoặc tạo project.
+Hướng dẫn account, region Singapore, secrets, Google OAuth, production release, preview và rollback
+ở [docs/DEPLOY.md](docs/DEPLOY.md). Hai project tắt Git auto-deploy. Pipeline thủ công trên main
+build API không secrets → kiểm Neon/migrate cùng SHA → deploy API prebuilt → xác minh metadata/HTTP
+health → build web không DB/Prisma/token → publish web với rewrite tới đúng API deployment.
+`VITE_API_URL` là origin web tuyệt đối + `/api/v1`, giữ cookie cùng origin qua rewrite.
 
-`pnpm --filter api db:deploy` chỉ dùng config migration bảo vệ riêng, không nạp `.env`, không fallback
-DB. Workflow `api-migrate.yml` chỉ chạy thủ công từ `main`, checkout commit main bất biến,
-không execute PR code, tuần tự theo môi trường/PR. Secrets chỉ truyền vào đúng bước API migration
-qua GitHub environments `api-production` và `api-preview`; không dùng secrets cấp repo cho DB/Neon.
-Preview environment không chứa bất kỳ production credentials nào, kể cả Neon API key có quyền
-truy cập production. Khi 5.5 cấu hình cloud, dùng quyền/Neon project preview riêng nếu không thể
-cấp key giới hạn phù hợp; hết hạn mức miễn phí thì bỏ preview và kiểm tra local.
-
-Guard gọi Neon API để đối chiếu project, branch, endpoint read-write với chính host của cả hai URL;
-production chỉ cho default branch `main`, preview chỉ cho branch không default/không protected
-`pr-<số-PR>` và xác minh PR còn mở trên repo/base main qua GitHub API. URL direct/pooler phải
-cùng DB/user/password, TLS bắt buộc, không cho query đổi host/database/options. Metadata/API lỗi
-thì dừng trước migration, không in credentials. Cần khai báo các biến theo `.env.example` trong
-environment tương ứng ở 5.5; chưa tạo environment, secrets hay cloud resources trong 5.4.
-
-Workflow chuẩn bị này áp **schema main đã review** vào DB được xác minh, chưa chứng minh schema
-của PR hoặc phát hành API. Task 5.5 phải nối migration trước release cùng commit/schema được review,
-chặn phát hành khi migration lỗi, và kiểm chứng quyền secrets/preview thực. Build API/Vercel, build
-web và CI PR không chạy migration production. Web không nhận DB/Neon secrets; chỉ build frontend.
-Cấu hình trustProxy chưa bật: task 5.5 phải xác minh header/IP thực qua Vercel và rewrite trước khi chọn proxy tin cậy; không lấy X-Forwarded-For từ client local làm danh tính rate-limit.
+Task 5.5 chưa đạt nghiệm thu chỉ từ cấu hình local: production Google login/cloud/billing, preview
+PR riêng và PWA Android/iOS thực còn cần bằng chứng. Preview deploy hiện tắt; PR kiểm tra local/CI,
+không dùng API/DB production. Hết quota miễn phí thì bỏ preview cụ thể, không nâng gói hay nhập thẻ.

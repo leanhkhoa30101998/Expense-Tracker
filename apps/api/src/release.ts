@@ -1,0 +1,115 @@
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+
+import { readReleaseEnv } from './config/env.js';
+import { safeReleaseWorkspace } from './config/release-workspace.js';
+import {
+  assertNoBuildSecrets,
+  deploymentSchema,
+  localProjectSettings,
+  verifiedApiOrigin,
+  verifyApiHealth,
+  verifyReleaseProjects,
+  webBuildOutput,
+} from './config/release.js';
+
+const root = new URL('../../../', import.meta.url);
+const output = new URL('.vercel/output/', root);
+
+async function main() {
+  const config = readReleaseEnv();
+  await safeReleaseWorkspace(root);
+  const existing = await readFile(new URL('.vercel/project.json', root), 'utf8').catch(
+    (error: unknown) => {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined;
+      throw error;
+    },
+  );
+  if (existing) {
+    const link = JSON.parse(existing) as { orgId?: unknown; projectId?: unknown };
+    if (
+      link.orgId !== config.VERCEL_ORG_ID ||
+      ![config.VERCEL_API_PROJECT_ID, config.VERCEL_WEB_PROJECT_ID].includes(String(link.projectId))
+    )
+      throw new Error('Existing project link does not belong to release');
+  }
+  const command = process.argv[2];
+  if (command === 'verify-projects') {
+    if (!config.VERCEL_TOKEN) throw new Error('Missing deployment verification credentials');
+    async function metadata(path: string): Promise<unknown> {
+      const response = await fetch(`https://api.vercel.com${path}?teamId=${config.VERCEL_ORG_ID}`, {
+        headers: { Authorization: `Bearer ${config.VERCEL_TOKEN}` },
+        redirect: 'error',
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) throw new Error('Project metadata unavailable');
+      return await response.json();
+    }
+    const api = await metadata(`/v9/projects/${config.VERCEL_API_PROJECT_ID}`);
+    const web = await metadata(`/v9/projects/${config.VERCEL_WEB_PROJECT_ID}`);
+    // The domain endpoint is scoped to this exact web project, not a global domain lookup.
+    const domain = await metadata(
+      `/v9/projects/${config.VERCEL_WEB_PROJECT_ID}/domains/${new URL(config.WEB_ORIGIN).hostname}`,
+    );
+    verifyReleaseProjects(config, api, web, domain);
+    return;
+  }
+  if (command === 'prepare-api') {
+    assertNoBuildSecrets(process.env);
+    // This file contains public IDs/settings only. Never run vercel pull in the release job.
+    await mkdir(new URL('.vercel/', root), { recursive: true });
+    await writeFile(
+      new URL('.vercel/project.json', root),
+      JSON.stringify(localProjectSettings(config, 'api')),
+    );
+    return;
+  }
+  if (command === 'prepare-web') {
+    assertNoBuildSecrets(process.env);
+    const metadata = JSON.parse(
+      await readFile(new URL('node_modules/release-api-metadata.json', root), 'utf8'),
+    ) as unknown;
+    const apiOrigin = verifiedApiOrigin(config, metadata);
+    // The target is a fixed build-output directory inside this checkout, never user input.
+    await rm(output, { recursive: true, force: true });
+    await mkdir(output, { recursive: true });
+    await cp(new URL('apps/web/dist/', root), new URL('static/', output), { recursive: true });
+    await writeFile(new URL('config.json', output), JSON.stringify(webBuildOutput(apiOrigin)));
+    await writeFile(
+      new URL('.vercel/project.json', root),
+      JSON.stringify(localProjectSettings(config, 'web')),
+    );
+    return;
+  }
+  if (command === 'verify-api') {
+    if (!config.API_DEPLOYMENT_URL || !config.VERCEL_TOKEN)
+      throw new Error('Missing API deployment verification credentials');
+    const host = new URL(config.API_DEPLOYMENT_URL).hostname;
+    if (!/^[a-z0-9-]+\.vercel\.app$/.test(host)) throw new Error('Invalid API deployment hostname');
+    const response = await fetch(
+      `https://api.vercel.com/v13/deployments/${host}?teamId=${config.VERCEL_ORG_ID}`,
+      {
+        headers: { Authorization: `Bearer ${config.VERCEL_TOKEN}` },
+        redirect: 'error',
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    if (!response.ok) throw new Error('API deployment metadata unavailable');
+    const metadata = deploymentSchema.parse(await response.json());
+    const origin = verifiedApiOrigin(config, metadata);
+    await verifyApiHealth(origin);
+    await writeFile(
+      new URL('node_modules/release-api-metadata.json', root),
+      JSON.stringify(metadata),
+    );
+    return;
+  }
+  throw new Error('Expected verify-projects, prepare-api, verify-api or prepare-web');
+}
+
+await main().catch(() => {
+  // CLI/API payloads and configuration values can contain secrets.
+  console.error(
+    'Release preparation failed; check trusted project, SHA, environment and build settings.',
+  );
+  process.exitCode = 1;
+});

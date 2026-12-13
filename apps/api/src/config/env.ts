@@ -126,3 +126,30 @@ export function readMigrationEnv(environment: Record<string, string | undefined>
 }
 
 export type MigrationEnv = ReturnType<typeof readMigrationEnv>;
+
+const releaseEnvSchema = z.object({
+  RELEASE_TARGET: z.literal('production'),
+  RELEASE_SHA: z.string().regex(/^[a-f0-9]{40}$/),
+  VERCEL_ORG_ID: z.string().regex(/^(team_|user_)[A-Za-z0-9]+$/),
+  VERCEL_API_PROJECT_ID: z.string().regex(/^prj_[A-Za-z0-9]+$/),
+  VERCEL_WEB_PROJECT_ID: z.string().regex(/^prj_[A-Za-z0-9]+$/),
+  WEB_ORIGIN: webOriginSchema.refine((value) => {
+    const url = new URL(value);
+    return url.protocol === 'https:' && /^[a-z0-9-]+\.vercel\.app$/.test(url.hostname);
+  }, 'Expected the literal HTTPS production web origin'),
+  API_DEPLOYMENT_URL: webOriginSchema.optional(),
+  VERCEL_TOKEN: z.string().min(1).optional(),
+});
+
+export function readReleaseEnv(environment: Record<string, string | undefined> = process.env) {
+  const result = releaseEnvSchema.safeParse(environment);
+  if (!result.success) {
+    throw new ConfigurationError(result.error.issues.map((issue) => issue.path.join('.')));
+  }
+  if (result.data.VERCEL_API_PROJECT_ID === result.data.VERCEL_WEB_PROJECT_ID) {
+    throw new ConfigurationError(['VERCEL_API_PROJECT_ID', 'VERCEL_WEB_PROJECT_ID']);
+  }
+  return result.data;
+}
+
+export type ReleaseEnv = ReturnType<typeof readReleaseEnv>;

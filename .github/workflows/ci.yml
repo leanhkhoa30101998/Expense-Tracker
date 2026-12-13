@@ -13,6 +13,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  serverless-build:
+    name: Standalone API and static web build (no secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RELEASE_TARGET: production
+      RELEASE_SHA: ${{ github.sha }}
+      VERCEL_ORG_ID: team_OfflineReview
+      VERCEL_API_PROJECT_ID: prj_OfflineApi
+      VERCEL_WEB_PROJECT_ID: prj_OfflineWeb
+      WEB_ORIGIN: https://expense-offline-review.vercel.app
+      API_DEPLOYMENT_URL: https://expense-api-offline.vercel.app
+      VERCEL_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsx apps/api/src/release.ts prepare-api
+      - run: pnpm dlx vercel@65.0.0 build --prod --standalone
+      - run: node scripts/check-serverless-build.mjs
+      - name: Build only frontend with public URL configuration
+        run: pnpm --filter @expense-tracker/shared build && pnpm --filter web build
+        env:
+          VITE_API_URL: https://expense-offline-review.vercel.app/api/v1
+          VITE_GOOGLE_CLIENT_ID: ''
+      - name: Supply clearly synthetic metadata for static packaging checks
+        run: >-
+          node -e 'require("fs").writeFileSync("node_modules/release-api-metadata.json", JSON.stringify({id:"dpl_Offline",url:"expense-api-offline.vercel.app",projectId:process.env.VERCEL_API_PROJECT_ID,readyState:"READY",target:"production",meta:{releaseSha:process.env.RELEASE_SHA,releaseComponent:"api"}}))'
+      - run: pnpm exec tsx apps/api/src/release.ts prepare-web
+      - name: Check generated static rewrite and SPA output
+        run: >-
+          node -e 'const fs=require("fs"),a=require("assert/strict"),c=JSON.parse(fs.readFileSync(".vercel/output/config.json","utf8"));a.equal(c.routes[0].dest,"https://expense-api-offline.vercel.app/api/$1");a.equal(c.routes[2].dest,"/index.html");a(fs.existsSync(".vercel/output/static/index.html"));a(!fs.existsSync(".vercel/output/functions"));'
+
   checks:
     name: Lint, types, tests and build
     runs-on: ubuntu-latest

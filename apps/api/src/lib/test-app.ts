@@ -1,7 +1,7 @@
 // Shared helpers for DB-backed API tests. Not imported by application code.
 import type { LightMyRequestResponse } from 'fastify';
 
-import { buildApp } from '../app.js';
+import { buildApp } from '../build-app.js';
 import { testDatabaseUrl } from '../config/database.js';
 import { readEnv } from '../config/env.js';
 import { createPrismaClient, type Database } from '../plugins/prisma.js';

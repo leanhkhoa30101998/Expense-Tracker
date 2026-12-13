@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { buildApp } from './app.js';
+import { buildApp } from './build-app.js';
 import { readEnv } from './config/env.js';
 
 it('logs method, route template and status without request/query/response/error credentials', async () => {

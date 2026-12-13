@@ -1,176 +1,24 @@
-import cookie from '@fastify/cookie';
-import cors from '@fastify/cors';
-import helmet from '@fastify/helmet';
-import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyLoggerOptions } from 'fastify';
-import {
-  serializerCompiler,
-  validatorCompiler,
-  type ZodTypeProvider,
-} from 'fastify-type-provider-zod';
-import { z } from 'zod';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { FastifyInstance } from 'fastify';
 
-import { readEnv, type Env } from './config/env.js';
-import { AppError } from './lib/errors.js';
-import { createGoogleVerifier, type GoogleVerifier } from './lib/google-verify.js';
-import { createAccessTokens } from './lib/tokens.js';
-import { createAuthRepo } from './modules/auth/auth.repo.js';
-import { authRoutes } from './modules/auth/auth.routes.js';
-import { createAuthService } from './modules/auth/auth.service.js';
-import { createCategoriesRepo } from './modules/categories/categories.repo.js';
-import { categoriesRoutes } from './modules/categories/categories.routes.js';
-import { createCategoriesService } from './modules/categories/categories.service.js';
-import { createMeRepo } from './modules/me/me.repo.js';
-import { meRoutes } from './modules/me/me.routes.js';
-import { createMeService } from './modules/me/me.service.js';
-import { createStatsRepo } from './modules/stats/stats.repo.js';
-import { statsRoutes } from './modules/stats/stats.routes.js';
-import { createStatsService } from './modules/stats/stats.service.js';
-import { createWalletsRepo } from './modules/wallets/wallets.repo.js';
-import { walletsRoutes } from './modules/wallets/wallets.routes.js';
-import { createWalletsService } from './modules/wallets/wallets.service.js';
-import { createTransactionsRepo } from './modules/transactions/transactions.repo.js';
-import { createTransactionsService } from './modules/transactions/transactions.service.js';
-import { createTransfersRepo } from './modules/transfers/transfers.repo.js';
-import { transfersRoutes } from './modules/transfers/transfers.routes.js';
-import { createTransfersService } from './modules/transfers/transfers.service.js';
-import { transactionsRoutes } from './modules/transactions/transactions.routes.js';
-import { createReportsRepo } from './modules/reports/reports.repo.js';
-import { createReportsService } from './modules/reports/reports.service.js';
-import { reportsRoutes } from './modules/reports/reports.routes.js';
-import { registerAuth } from './plugins/auth.js';
-import { registerErrorHandler } from './plugins/error-handler.js';
-import { getPrismaClient, type Database } from './plugins/prisma.js';
+import { buildApp } from './build-app.js';
 
-interface AppOptions {
-  config?: Env;
-  logger?: boolean;
-  /** Controlled destination for actual logger assertions; never supplied by HTTP input. */
-  logStream?: FastifyLoggerOptions['stream'];
-  /** Tests inject a client bound to the guarded *_test database. */
-  prisma?: Database;
-  /** Tests inject a fake; production verifies with Google. */
-  googleVerifier?: GoogleVerifier;
-}
+// One app per warm instance. Vercel invokes the Node handler, never a local listener.
+export const app: FastifyInstance = buildApp();
 
-export function buildApp(options: AppOptions = {}) {
-  const config = options.config ?? readEnv();
-  const app = Fastify({
-    logger:
-      (options.logger ?? config.NODE_ENV !== 'test')
-        ? {
-            level: config.LOG_LEVEL,
-            redact: ['req.headers.authorization', 'req.headers.cookie', 'req.body', 'res.headers'],
-            ...(options.logStream ? { stream: options.logStream } : {}),
-            serializers: {
-              req(request) {
-                // URLs, parameters, host and query strings can all contain credentials.
-                // Log only trusted routing metadata, including for unmatched requests.
-                return {
-                  method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].includes(
-                    request.method,
-                  )
-                    ? request.method
-                    : 'OTHER',
-                  route: request.routeOptions.url ?? '[unmatched]',
-                };
-              },
-              res(reply) {
-                return { statusCode: reply.statusCode };
-              },
-            },
-          }
-        : false,
-  });
-
-  registerErrorHandler(app);
-  app.setValidatorCompiler(validatorCompiler);
-  app.setSerializerCompiler(serializerCompiler);
-  app.register(helmet);
-
-  // CORS otherwise sends its malformed-preflight error as plain text.
-  app.addHook('onRequest', (request, _reply, done) => {
-    if (
-      request.method === 'OPTIONS' &&
-      (!request.headers.origin || !request.headers['access-control-request-method'])
-    ) {
-      done(new AppError('BAD_REQUEST', 400, 'Yêu cầu không hợp lệ.'));
-      return;
+export default async function handler(request: IncomingMessage, response: ServerResponse) {
+  try {
+    await app.ready();
+    app.server.emit('request', request, response);
+  } catch {
+    // Startup errors can contain credentials; never log or reflect the original exception.
+    if (!response.headersSent && !response.writableEnded) {
+      response.writeHead(500, { 'content-type': 'application/json; charset=utf-8' });
+      response.end(
+        JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: 'Đã xảy ra lỗi hệ thống.' } }),
+      );
+    } else if (!response.writableEnded) {
+      response.destroy();
     }
-    done();
-  });
-
-  const allowedOrigins = new Set([config.WEB_ORIGIN, 'capacitor://localhost', 'https://localhost']);
-  app.register(cors, {
-    origin(origin, callback) {
-      if (origin === undefined || allowedOrigins.has(origin)) {
-        callback(null, true);
-      } else {
-        callback(new AppError('ORIGIN_NOT_ALLOWED', 403, 'Origin không được phép.'), false);
-      }
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Client', 'Idempotency-Key'],
-    strictPreflight: true,
-  });
-
-  app.register(cookie);
-  // Limits are applied per scope (see auth routes), not globally.
-  app.register(rateLimit, { global: false });
-
-  const prisma = options.prisma ?? getPrismaClient(config.DATABASE_URL);
-  const tokens = createAccessTokens(config.JWT_SECRET);
-  const authRepo = createAuthRepo(prisma);
-  const hooks = registerAuth(app, { config, allowedOrigins, tokens, repo: authRepo });
-  const authService = createAuthService({
-    repo: authRepo,
-    verifier: options.googleVerifier ?? createGoogleVerifier(config.GOOGLE_CLIENT_IDS),
-    tokens,
-  });
-
-  const typedApp = app.withTypeProvider<ZodTypeProvider>();
-  typedApp.get(
-    '/api/v1/health',
-    { schema: { response: { 200: z.object({ status: z.literal('ok') }) } } },
-    () => ({ status: 'ok' as const }),
-  );
-  typedApp.register(authRoutes, { prefix: '/api/v1/auth', config, hooks, service: authService });
-  typedApp.register(meRoutes, {
-    prefix: '/api/v1/me',
-    hooks,
-    service: createMeService(createMeRepo(prisma)),
-  });
-
-  typedApp.register(walletsRoutes, {
-    prefix: '/api/v1/wallets',
-    hooks,
-    service: createWalletsService(createWalletsRepo(prisma)),
-  });
-  typedApp.register(categoriesRoutes, {
-    prefix: '/api/v1/categories',
-    hooks,
-    service: createCategoriesService(createCategoriesRepo(prisma)),
-  });
-  typedApp.register(transactionsRoutes, {
-    prefix: '/api/v1/transactions',
-    hooks,
-    service: createTransactionsService(createTransactionsRepo(prisma)),
-  });
-  typedApp.register(transfersRoutes, {
-    prefix: '/api/v1/transfers',
-    hooks,
-    service: createTransfersService(createTransfersRepo(prisma)),
-  });
-  typedApp.register(statsRoutes, {
-    prefix: '/api/v1/stats',
-    hooks,
-    service: createStatsService(createStatsRepo(prisma)),
-  });
-  typedApp.register(reportsRoutes, {
-    prefix: '/api/v1/reports',
-    hooks,
-    service: createReportsService(createReportsRepo(prisma)),
-  });
-  return typedApp;
+  }
 }

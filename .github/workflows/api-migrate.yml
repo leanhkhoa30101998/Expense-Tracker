@@ -1,0 +1,54 @@
+name: API migration (manual preparation)
+
+# No push/PR trigger and no deployment yet: cloud setup and release wiring belong to 5.5.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment-scoped API database
+        required: true
+        type: choice
+        options: [preview, production]
+      pr_number:
+        description: Open PR number (preview only; applies reviewed main schema)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: api-migrate-${{ inputs.target }}-${{ inputs.pr_number || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.target == 'production' && 'api-production' || 'api-preview' }}
+    steps:
+      # Always trusted main code. Never install or execute a PR checkout with DB secrets.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verify live Neon branch and migrate API database
+        run: pnpm --filter api db:deploy
+        env:
+          MIGRATION_TARGET: ${{ inputs.target }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_BRANCH_ID: ${{ vars.NEON_BRANCH_ID }}
+          NEON_ENDPOINT_ID: ${{ vars.NEON_ENDPOINT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}

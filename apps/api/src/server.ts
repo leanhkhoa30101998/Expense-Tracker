@@ -1,4 +1,4 @@
-import { buildApp } from './app.js';
+import { buildApp } from './build-app.js';
 import { ConfigurationError, readEnv } from './config/env.js';
 import { disconnectPrismaClient } from './plugins/prisma.js';
 

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastify",
+  "devCommand": null,
+  "buildCommand": "pnpm --filter api db:generate && pnpm --filter @expense-tracker/shared build && pnpm --filter api build"
+}

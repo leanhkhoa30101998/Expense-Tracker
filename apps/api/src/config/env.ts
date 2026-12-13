@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { databaseDriver } from './connection.js';
+
 const databaseUrlSchema = z.url().refine((value) => {
   return URL.canParse(value) && ['postgres:', 'postgresql:'].includes(new URL(value).protocol);
 }, 'Expected a PostgreSQL connection URL');
@@ -50,7 +52,14 @@ const envSchema = z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
     WEB_ORIGIN: webOriginSchema.default('http://localhost:5173'),
-    DATABASE_URL: databaseUrlSchema,
+    DATABASE_URL: databaseUrlSchema.refine((value) => {
+      try {
+        databaseDriver(value);
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'Neon runtime requires a pooled TLS connection'),
     DIRECT_URL: databaseUrlSchema.optional(),
     TEST_DATABASE_URL: databaseUrlSchema.optional(),
     // HS256 key for access JWTs; never logged or included in configuration errors.
@@ -84,3 +93,36 @@ export function readEnv(environment: Record<string, string | undefined> = proces
 }
 
 export type Env = ReturnType<typeof readEnv>;
+
+const migrationEnvSchema = z.object({
+  MIGRATION_TARGET: z.enum(['production', 'preview']),
+  DATABASE_URL: databaseUrlSchema,
+  DIRECT_URL: databaseUrlSchema,
+  NEON_API_KEY: z.string().min(1),
+  NEON_PROJECT_ID: z.string().regex(/^[a-z0-9-]+$/),
+  NEON_BRANCH_ID: z.string().regex(/^br-[a-z0-9-]+$/),
+  NEON_ENDPOINT_ID: z.string().regex(/^ep-[a-z0-9-]+$/),
+  PR_NUMBER: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z
+      .string()
+      .regex(/^[1-9][0-9]*$/)
+      .optional(),
+  ),
+  GITHUB_ACTIONS: z.literal('true'),
+  GITHUB_EVENT_NAME: z.literal('workflow_dispatch'),
+  GITHUB_REF: z.literal('refs/heads/main'),
+  GITHUB_REPOSITORY: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+  GITHUB_TOKEN: z.string().min(1),
+});
+
+/** Deployment configuration never reads a local .env or falls back to another DB. */
+export function readMigrationEnv(environment: Record<string, string | undefined> = process.env) {
+  const result = migrationEnvSchema.safeParse(environment);
+  if (!result.success) {
+    throw new ConfigurationError(result.error.issues.map((issue) => issue.path.join('.')));
+  }
+  return result.data;
+}
+
+export type MigrationEnv = ReturnType<typeof readMigrationEnv>;

@@ -301,3 +301,41 @@ Local khi API 3001/Vite 5173 đã chạy đúng WEB_ORIGIN/VITE_API_URL 127.0.0.
 CI matrix ba viewport dùng ba runner/Postgres service/API riêng với DB expense_tracker_e2e_test, migrations test guard và JWT placeholder local, không secret/cloud/deploy. Bước build đặt NODE_ENV=production để tạo đúng bundle/PWA production; API E2E vẫn NODE_ENV=test để dev-login hoạt động. `node scripts/run-main-flow.mjs phone` (hoặc tablet/desktop) chỉ nhận DB PostgreSQL loopback đuôi_test, kiểm TCP 3001 chưa có listener, tự spawn API dist/readiness 30 giây, chạy đúng spec qua Playwright webServer rồi dừng tiến trình mình tạo trong finally. Script từ chối reuse/kill server có sẵn và không in DBURL. Chạy runner cần dừng API/Vite trước và cấu hình NODE_ENV=test, DATABASE_URL/DIRECT_URL/TEST_DATABASE_URL của DB test riêng, WEB_ORIGIN=http://127.0.0.1:5173, VITE_API_URL=http://127.0.0.1:3001/api/v1.
 
 Ảnh luồng chi/báo cáo, trace lỗi và log API được upload theo viewport với retention 3 ngày; không cần tăng rate-limit auth 10/phút. PWA production giữ `test:pwa`/config 5174 riêng, không gộp vào main-flow hay xem mockPWA là API thật.
+
+## API serverless (chuẩn bị task 5.4)
+
+`apps/api/src/app.ts` xuất Node HTTP handler cho Vercel, chờ Fastify singleton sẵn sàng rồi chuyển request vào server nội bộ; `build-app.ts` giữ factory dùng trong test,
+`server.ts` chỉ listen local. Prisma là singleton từng instance, không disconnect sau từng request.
+URL Neon runtime phải là pooled `ep-...-pooler...neon.tech` với `sslmode=require`; adapter Neon
+7.10.1 giữ interactive transactions. Local và test PostgreSQL tiếp tục dùng adapter pg.
+
+Sau khi generate client và build shared, từ thư mục `apps/api` chạy `vercel dev --local --listen 3002`
+với Node 22 và các biến API local đã export (không tự đọc `.env` root như `pnpm dev`). `--local`
+không link project hay tạo tài nguyên cloud; không chạy lệnh deploy ở task 5.4. `vercel.json`
+chọn Fastify và tắt devCommand để kiểm chứng chính entrypoint, thay vì chạy listener local.
+
+Đã kiểm chứng bằng Vercel CLI 65.0.0 trên Node 22.21.1: health, auth guard, dev-login,
+ghi/đọc PostgreSQL, số dư `-9007199254740993` chính xác và ẩn ví đều đạt qua cổng 3002.
+Trên máy Windows kiểm chứng, CLI native 68/69 lỗi tạo symlink khi cài runtime; CLI 65 dạng
+JavaScript chạy được với `--local`, không cần đăng nhập hoặc tạo project.
+
+`pnpm --filter api db:deploy` chỉ dùng config migration bảo vệ riêng, không nạp `.env`, không fallback
+DB. Workflow `api-migrate.yml` chỉ chạy thủ công từ `main`, checkout commit main bất biến,
+không execute PR code, tuần tự theo môi trường/PR. Secrets chỉ truyền vào đúng bước API migration
+qua GitHub environments `api-production` và `api-preview`; không dùng secrets cấp repo cho DB/Neon.
+Preview environment không chứa bất kỳ production credentials nào, kể cả Neon API key có quyền
+truy cập production. Khi 5.5 cấu hình cloud, dùng quyền/Neon project preview riêng nếu không thể
+cấp key giới hạn phù hợp; hết hạn mức miễn phí thì bỏ preview và kiểm tra local.
+
+Guard gọi Neon API để đối chiếu project, branch, endpoint read-write với chính host của cả hai URL;
+production chỉ cho default branch `main`, preview chỉ cho branch không default/không protected
+`pr-<số-PR>` và xác minh PR còn mở trên repo/base main qua GitHub API. URL direct/pooler phải
+cùng DB/user/password, TLS bắt buộc, không cho query đổi host/database/options. Metadata/API lỗi
+thì dừng trước migration, không in credentials. Cần khai báo các biến theo `.env.example` trong
+environment tương ứng ở 5.5; chưa tạo environment, secrets hay cloud resources trong 5.4.
+
+Workflow chuẩn bị này áp **schema main đã review** vào DB được xác minh, chưa chứng minh schema
+của PR hoặc phát hành API. Task 5.5 phải nối migration trước release cùng commit/schema được review,
+chặn phát hành khi migration lỗi, và kiểm chứng quyền secrets/preview thực. Build API/Vercel, build
+web và CI PR không chạy migration production. Web không nhận DB/Neon secrets; chỉ build frontend.
+Cấu hình trustProxy chưa bật: task 5.5 phải xác minh header/IP thực qua Vercel và rewrite trước khi chọn proxy tin cậy; không lấy X-Forwarded-For từ client local làm danh tính rate-limit.

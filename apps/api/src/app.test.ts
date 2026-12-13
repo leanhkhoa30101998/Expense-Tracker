@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { buildApp } from './app.js';
+import { buildApp } from './build-app.js';
 import { readEnv } from './config/env.js';
 import { AppError } from './lib/errors.js';
 

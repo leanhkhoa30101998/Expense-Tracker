@@ -1,10 +1,12 @@
 # Triển khai v1.0 — Vercel Hobby và Neon Free
 
-Trạng thái task 5.5: cấu hình và pipeline production đang được kiểm chứng. Chưa có bằng chứng
-URL cloud, Google OAuth, preview riêng, billing hoặc cài PWA trên thiết bị thật. Không tick task
-chỉ vì build/test local đạt. Mọi tài khoản phải giữ gói miễn phí, không thêm phương thức thanh toán.
-Đối chiếu [Neon pricing](https://neon.com/pricing) và [Vercel Hobby](https://vercel.com/docs/plans/hobby) tại lúc tạo tài nguyên; hạn mức có thể thay đổi.
-
+Trạng thái task 5.5 ngày 14/12/2026: đã provision hai Neon Free và bốn Vercel Hobby projects,
+main-only GitHub environments/public vars, năm encrypted secrets, policy được chủ dự án cho phép,
+hai static preview bootstrap và truy vấn readonly PrismaNeon pooled thực. Chưa nghiệm thu ứng dụng
+production đăng nhập Google, PR preview thật với Vercel tokens scoped, hoặc PWA thiết bị thật.
+Task vẫn chưa tick. Giữ gói miễn phí, không thêm phương thức thanh toán; đối chiếu
+[Neon pricing](https://neon.com/pricing) và [Vercel Hobby](https://vercel.com/docs/plans/hobby) tại lúc
+thao tác vì hạn mức có thể thay đổi.
 ## 1. Chuẩn bị tài khoản và project
 
 1. Đăng nhập Vercel và Neon bằng tài khoản của chủ dự án. Kiểm tra Vercel là **Hobby**, Neon là
@@ -81,7 +83,7 @@ Thứ tự bắt buộc của workflow:
    chỉ default branch `main`. Sau đó Prisma migrate deploy bằng schema/migrations cùng checkout.
 4. Migration thành công mới deploy API `--prebuilt --prod`. `--env NAME` lấy giá trị từ process env
    trong CLI, không nội suy secret vào shell/argv. Không dùng `--build-env` cho credentials.
-5. Lấy URL deployment bất biến; Vercel API phải xác nhận READY, đúng API project và metadata
+5. CLI deploy luôn dùng `--json`; parser chung đọc status ok/deployment.url/READY/target, từ chối bare URL hoặc JSON lỗi mà không in payload. Lấy URL deployment bất biến; Vercel API phải xác nhận READY, đúng API project và metadata
    `releaseSha` bằng commit hiện tại. Gọi HTTP health thực phải 200 và status ok trước khi tiếp tục; chỉ ghi allowlist metadata công khai ra file tạm.
 6. Build **shared + web** không DB/Neon/JWT/Vercel token. `VITE_API_URL` trỏ origin web;
    static Build Output API rewrite `^/api/(.*)$` sang API vừa xác minh, giữ `/api/v1/...`;
@@ -100,27 +102,106 @@ Tham khảo [Vercel build](https://vercel.com/docs/cli/build),
 [prebuilt deploy và runtime env](https://vercel.com/docs/cli/deploy),
 [tắt automatic Git deploy](https://vercel.com/docs/project-configuration/git-configuration).
 
-## 4. Preview: giữ tắt cho đến khi cô lập được thật
+## 4. Preview PR cô lập: workflow main, artifact PR và credentials riêng
 
-Workflow production không cung cấp chế độ preview. PR hiện dùng CI/local PostgreSQL riêng;
-web PR không được gọi API production. Không coi build schema main vào DB preview là nghiệm thu
-schema của PR. Task 5.5 còn chờ preview thực hoặc quyết định bỏ preview cụ thể vì hạn mức miễn phí.
+`.github/workflows/preview.yml` chỉ nhận `workflow_dispatch` từ main và event đóng PR bằng
+`pull_request_target` từ main. Không checkout PR trong job có credentials. Chỉ hỗ trợ PR từ cùng
+repo, base main; người chạy phải review đúng head SHA trước khi dispatch. Mỗi lần đổi head phải
+review và chạy lại; guard kiểm lại PR còn mở/đúng SHA trước khi migrate/publish/gắn alias.
 
-Để bật preview đúng yêu cầu, mỗi PR cần:
+Cần thêm hai **preview-only Vercel projects**, giữ nguyên hai production projects. Dùng cùng Hobby
+team, không mở thêm tài khoản hoặc gói trả phí. Tạo đúng **hai project-scoped tokens** riêng cho
+preview API và preview web. Token riêng cho mỗi project không được đọc production project hoặc
+project preview còn lại. [Tài liệu Vercel hiện tại](https://vercel.com/docs/accounts/access-tokens)
+đã hỗ trợ project scope; thông tin community cũ chỉ user/team scope không còn đủ để kết luận.
+CLI 65 có owner-lookup fallback trong đường deploy chính; khả năng dùng token project và deploy
+prebuilt vẫn phải kiểm chứng thật. Không đổi sang team/full-account token nếu nó thất bại.
 
-- Neon branch `pr-<số-PR>` trong project preview riêng, hoặc project-scoped key không thể truy cập
-  production. Dùng DB trống/mẫu giả riêng, không clone dữ liệu nhạy cảm từ production. Neon CLI
-  có thể mint profile key giới hạn project: `neon profile create <profile> --mint --project-id <id>`;
-  chủ dự án thực hiện mà không in key vào chat/log.
-- Build immutable head SHA của PR sau review, trong job **không** DB/Neon/Vercel credentials.
-  Orchestrator/migration config phải lấy từ main đáng tin cậy; nhận schema/migration SQL như data,
-  không execute JavaScript/config/package scripts của PR trong job có credentials.
-- Deploy job chỉ có preview-scoped credentials, kể cả Vercel token. Nếu token preview còn quyền
-  production thì không bật pipeline đó. Dùng API/web cùng PR/SHA, literal web origin riêng và
-  rewrite tới đúng API deployment riêng. Không fallback sang production khi metadata thiếu/lỗi.
-- Khi đóng PR, xoá API/web deployments và branch preview sau khi kiểm đúng PR/project identity.
-  Hết quota miễn phí thì bỏ preview PR đó, kiểm tra local và ghi rõ; không dùng chung DB production.
+Neon dùng project preview riêng, parent trống/chỉ dữ liệu giả, không clone production. Key chỉ có
+quyền project preview; guard gọi project production bằng key đó và yêu cầu từ chối truy cập.
+Mỗi PR có branch `pr-<n>`, parent phải thuộc chính project preview. Role mới
+`<NEON_PREVIEW_ROLE>_pr_<n>` được tạo trong đúng branch, không được có trên parent. Rerun giữ
+role/password hiện có, không rotate và không làm API cũ mất kết nối. URL direct chỉ dùng migration;
+runtime chỉ nhận pooled URL và JWT ngẫu nhiên riêng lần deploy. Không seed/copy dữ liệu production.
 
+GitHub environment **`api-preview`** phải main-only. Chỉ bước main tin cậy nhận ba secrets:
+
+| Secret | Phạm vi |
+|---|---|
+| `VERCEL_PREVIEW_API_TOKEN` | đúng preview API project |
+| `VERCEL_PREVIEW_WEB_TOKEN` | đúng preview web project |
+| `NEON_PREVIEW_API_KEY` | đúng Neon preview project |
+
+Environment có 13 public variables: `PREVIEW_VERCEL_ORG_ID`, `PREVIEW_API_PROJECT_ID`,
+`PREVIEW_WEB_PROJECT_ID`, `PRODUCTION_API_PROJECT_ID`, `PRODUCTION_WEB_PROJECT_ID`,
+`PRODUCTION_API_ORIGIN`, `PRODUCTION_WEB_ORIGIN`, `PREVIEW_WEB_HOST_PREFIX`,
+`NEON_PREVIEW_PROJECT_ID`, `NEON_PREVIEW_PARENT_ID`, `NEON_PRODUCTION_PROJECT_ID`,
+`NEON_PREVIEW_DATABASE`, `NEON_PREVIEW_ROLE`. Thêm `PREVIEW_GOOGLE_CLIENT_IDS` và
+`VITE_GOOGLE_CLIENT_ID` sau khi có OAuth client ID công khai. Database thực là `expense_tracker`,
+role prefix `expense_tracker_owner`. PR/SHA/action/run/repo/main SHA do workflow truyền;
+`PREVIEW_CONFIGURATION` chỉ chuyển danh tính công khai sang job build, parser từ chối credentials.
+
+Repository variable **`PREVIEW_ENABLED` mặc định tắt**. Chỉ đặt `true` sau khi kiểm scope thực,
+secrets đã được chủ dự án cho phép, Google origins đúng, protection và bootstrap đã kiểm tra. HTTP health của ứng dụng preview được kiểm fail-closed trong lần deploy đầu sau khi bật cờ. Khi tắt, job notice ghi rõ không deploy/không cleanup tự động; manual cleanup vẫn chạy được.
+Không tắt cờ khi còn preview resources: cleanup chúng trước và xác minh xong. Nhờ vậy merge PR
+chuẩn bị hiện tại không chạy cleanup với environment còn thiếu secrets.
+
+```sh
+gh workflow run preview.yml --ref main -f action=deploy -f pr_number=<n> -f sha=<reviewed-head-sha>
+# Khi cần dọn PR đã đóng, kể cả lúc feature flag tắt:
+gh workflow run preview.yml --ref main -f action=cleanup -f pr_number=<n> -f sha=<closed-pr-head-sha>
+```
+
+Thứ tự: main resolve kiểm PR/scopes → build PR trên runner không DB/Neon/Vercel secrets → upload
+artifact một ngày → main kiểm artifact cùng PR/SHA/run → migrate → API deploy → main web deploy
+và gắn alias `https://<PREVIEW_WEB_HOST_PREFIX>-pr-<n>.vercel.app`. Build web dùng chính origin alias
+này trong `VITE_API_URL`; rewrite được main tạo lại, chỉ đến API preview vừa kiểm đúng PR/SHA.
+Không đưa bypass/protection token vào frontend hoặc artifact. Metadata READY chưa đủ: HTTP health
+phải thật sự thành công trước khi publish web.
+
+Artifact không được có link/junction thoát thư mục, function/config lạ, env nhúng, origin production
+hoặc chuỗi credential nhận diện được. Main chỉ copy handler như dữ liệu, không import/chạy handler,
+không chạy package scripts/config JS của PR trong job có secrets. Scanner không chứng minh mọi mã
+PR là an toàn: owner vẫn phải review head SHA. Migrations lấy trực tiếp qua GitHub tree/blob của SHA
+đã review, kiểm blob hash và chỉ nhận regular schema/SQL/lock files. Prisma CLI/config lấy từ main.
+Migration cũ của main phải giữ nguyên. Khi reuse branch, checksum `_prisma_migrations` của SQL đã áp
+phải khớp SHA256 input hiện tại; SQL đã áp bị amend/xoá/failed sẽ chặn publish. Chủ dự án review
+cleanup/recreate preview khi cần; pipeline không reset/drop DB để né lỗi.
+
+Đóng PR sẽ xếp cleanup cùng concurrency group; guard yêu cầu PR đã đóng và kiểm lại trước xoá.
+Chỉ deployment có đúng project/PR/repo/component metadata mới bị xoá; alias phải trỏ đúng deployment.
+Branch phải đúng preview project/parent/name và không default/protected. Lỗi cleanup được báo đỏ,
+không nâng gói hoặc chuyển sang production. Nếu quota miễn phí thực sự không đủ, ghi bằng chứng và
+chọn kiểm tra local cho PR đó; không tự suy ra hết quota chỉ vì chưa có credentials.
+
+Trạng thái công khai đã xác minh 14/12/2026: production Neon `restless-truth-71624279`, preview Neon
+`fragrant-rain-92539075` (Free, PG16, Singapore, fixed 0.25 CU), preview parent
+`br-rapid-dew-bilyesoa` trống. Vercel Hobby team `team_ogPXvXj0MHcQXTk0yvMZ8Z34`: preview API
+`prj_aw8lFFJfTZs6im9fwDPySGwFhfJF`, preview web `prj_tHccIQ718HqJ1yNdegzIvo93fQky`; đều Node22,
+Root Directory đúng và chưa có Git link tự deploy. Đây là identities công khai, không phải credentials.
+Kiểm chứng readonly ngày 14/12/2026: PrismaNeon qua pooled URL production đọc được database
+`expense_tracker` và PostgreSQL 16.16 (SELECT với kết quả cast text). Chưa migrate/ghi dữ liệu
+hoặc coi truy vấn này là nghiệm thu login/deployment.
+
+Cập nhật quyền đã được chủ dự án cho phép: `api-production` hiện có bốn encrypted secrets
+`JWT_SECRET`, `DIRECT_URL`, `DATABASE_URL`, `NEON_API_KEY`; Neon key chỉ có scope production project.
+Vercel Authentication đã được tắt và đọc lại `ssoProtection=null` trên đúng bốn project mới;
+project cũ không bị thay đổi. Chủ dự án cũng đã cho phép tạo preview Neon key và lưu encrypted
+`api-preview/NEON_PREVIEW_API_KEY`, chỉ có scope `fragrant-rain-92539075`. Tổng hiện tại năm
+environment secrets (bốn production, một preview); key preview không tạo key/project hoặc đọc project khác.
+Không ghi giá trị secret vào repository, artifact hoặc tài liệu.
+
+**Còn chờ:** OAuth client/origins, Vercel deployment tokens và
+nghiệm thu token scope/runtime thật. Token preview cần đúng hai project scopes riêng, không dùng production token.
+Vercel tự coi deployment đầu của project mới là production. Hai trusted static bootstrap đã xong:
+API `dpl_7xxBuBxEYqE9FQNzEacQ8fFH8FAJ`, web `dpl_Bhe9DhtiUFnKZcJQDZDba3U1pbKH`; cả hai READY,
+target production, metadata bootstrap=true, root HTTP 200 placeholder và health 404. Chúng không
+chứa ứng dụng/DB credentials, không đổi Root Directory/Node22/framework, không là nghiệm thu app.
+PR deployments tiếp theo vẫn phải target preview (`null`) và dùng đúng project-scoped token.
+CLI stdout bootstrap thực là JSON (kể cả khi không truyền cờ), vì vậy mọi deploy hiện truyền
+`--json` và dùng parser chung; sau parse vẫn phải đối chiếu live API/project/SHA/target/HTTP health.
+CI Linux sẽ kiểm pack/inspect trên standalone build thực; fixture tests không thay thế bằng chứng
+đó hoặc nghiệm thu preview cloud thật.
 ## 5. Google OAuth và cookies
 
 Google Cloud Console → OAuth client loại Web → Authorized JavaScript origins: thêm từng origin

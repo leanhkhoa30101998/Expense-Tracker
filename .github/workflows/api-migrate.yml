@@ -60,7 +60,7 @@ jobs:
       # --env NAME reads process.env inside the CLI; secret values never enter arguments.
       - name: Deploy prebuilt API after successful migration
         run: >-
-          pnpm dlx vercel@65.0.0 deploy --prebuilt --prod --yes --regions sin1
+          pnpm dlx vercel@65.0.0 deploy --prebuilt --prod --yes --json --regions sin1
           --env DATABASE_URL --env JWT_SECRET --env GOOGLE_CLIENT_IDS --env WEB_ORIGIN --env NODE_ENV
           --meta releaseSha=${{ github.sha }} --meta releaseComponent=api
           > node_modules/release-api-url.txt
@@ -71,13 +71,7 @@ jobs:
           GOOGLE_CLIENT_IDS: ${{ vars.GOOGLE_CLIENT_IDS }}
           NODE_ENV: production
       - name: Read immutable API deployment URL
-        run: |
-          API_URL="$(cat node_modules/release-api-url.txt)"
-          if [[ ! "$API_URL" =~ ^https://[a-z0-9-]+\.vercel\.app$ ]]; then
-            echo 'API deployment did not return one HTTPS Vercel URL.' >&2
-            exit 1
-          fi
-          printf 'API_DEPLOYMENT_URL=%s\n' "$API_URL" >> "$GITHUB_ENV"
+        run: pnpm exec tsx apps/api/src/release.ts read-api-output
       - name: Verify API deployment project, state and immutable SHA
         run: pnpm exec tsx apps/api/src/release.ts verify-api
         env:
@@ -91,7 +85,7 @@ jobs:
         run: pnpm exec tsx apps/api/src/release.ts prepare-web
       - name: Publish prebuilt web for same immutable SHA
         run: >-
-          pnpm dlx vercel@65.0.0 deploy --prebuilt --prod --yes
+          pnpm dlx vercel@65.0.0 deploy --prebuilt --prod --yes --json
           --meta releaseSha=${{ github.sha }} --meta releaseComponent=web
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

@@ -1,6 +1,7 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 
 import { readReleaseEnv } from './config/env.js';
+import { parseDeploymentOutput } from './config/deployment-output.js';
 import { safeReleaseWorkspace } from './config/release-workspace.js';
 import {
   assertNoBuildSecrets,
@@ -33,6 +34,15 @@ async function main() {
       throw new Error('Existing project link does not belong to release');
   }
   const command = process.argv[2];
+  if (command === 'read-api-output') {
+    const deployment = parseDeploymentOutput(
+      await readFile(new URL('node_modules/release-api-url.txt', root), 'utf8'),
+      'production',
+    );
+    if (!process.env.GITHUB_ENV) throw new Error('Missing workflow environment output.');
+    await appendFile(process.env.GITHUB_ENV, `API_DEPLOYMENT_URL=${deployment.url}\n`);
+    return;
+  }
   if (command === 'verify-projects') {
     if (!config.VERCEL_TOKEN) throw new Error('Missing deployment verification credentials');
     async function metadata(path: string): Promise<unknown> {

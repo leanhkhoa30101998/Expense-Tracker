@@ -153,3 +153,65 @@ export function readReleaseEnv(environment: Record<string, string | undefined> =
 }
 
 export type ReleaseEnv = ReturnType<typeof readReleaseEnv>;
+
+const previewEnvSchema = z.object({
+  PREVIEW_PR_NUMBER: z.string().regex(/^[1-9][0-9]{0,9}$/),
+  PREVIEW_SHA: z.string().regex(/^[a-f0-9]{40}$/),
+  PREVIEW_ACTION: z.enum(['deploy', 'cleanup']),
+  PREVIEW_VERCEL_ORG_ID: z.string().regex(/^team_[A-Za-z0-9]+$/),
+  PREVIEW_API_PROJECT_ID: z.string().regex(/^prj_[A-Za-z0-9]+$/),
+  PREVIEW_WEB_PROJECT_ID: z.string().regex(/^prj_[A-Za-z0-9]+$/),
+  PRODUCTION_API_PROJECT_ID: z.string().regex(/^prj_[A-Za-z0-9]+$/),
+  PRODUCTION_WEB_PROJECT_ID: z.string().regex(/^prj_[A-Za-z0-9]+$/),
+  PRODUCTION_WEB_ORIGIN: webOriginSchema,
+  PRODUCTION_API_ORIGIN: webOriginSchema,
+  PREVIEW_WEB_HOST_PREFIX: z.string().regex(/^[a-z0-9][a-z0-9-]{1,35}$/),
+  NEON_PREVIEW_PROJECT_ID: z.string().regex(/^[a-z0-9-]+$/),
+  NEON_PREVIEW_PARENT_ID: z.string().regex(/^br-[a-z0-9-]+$/),
+  NEON_PRODUCTION_PROJECT_ID: z.string().regex(/^[a-z0-9-]+$/),
+  NEON_PREVIEW_DATABASE: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/),
+  NEON_PREVIEW_ROLE: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/),
+  NEON_PREVIEW_API_KEY: z.string().min(1).optional(),
+  VERCEL_PREVIEW_API_TOKEN: z.string().min(1).optional(),
+  VERCEL_PREVIEW_WEB_TOKEN: z.string().min(1).optional(),
+  PREVIEW_GOOGLE_CLIENT_IDS: z.string().min(1),
+  PREVIEW_API_DEPLOYMENT_URL: webOriginSchema.optional(),
+  GITHUB_TOKEN: z.string().min(1).optional(),
+  GITHUB_REPOSITORY: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+  GITHUB_RUN_ID: z.string().regex(/^[1-9][0-9]*$/),
+  GITHUB_SHA: z.string().regex(/^[a-f0-9]{40}$/),
+  GITHUB_ACTIONS: z.literal('true'),
+  GITHUB_REF: z.literal('refs/heads/main'),
+  GITHUB_EVENT_NAME: z.enum(['workflow_dispatch', 'pull_request_target']),
+});
+
+export function readPreviewEnv(environment: Record<string, string | undefined> = process.env) {
+  let inherited: Record<string, string> = {};
+  if (environment.PREVIEW_CONFIGURATION) {
+    const decoded: unknown = JSON.parse(environment.PREVIEW_CONFIGURATION);
+    inherited = z.record(z.string(), z.string()).parse(decoded);
+    if (
+      Object.keys(inherited).some((key) => /(?:TOKEN|KEY|SECRET|DATABASE_URL|DIRECT_URL)/.test(key))
+    )
+      throw new ConfigurationError(['PREVIEW_CONFIGURATION']);
+  }
+  const result = previewEnvSchema.safeParse({ ...inherited, ...environment });
+  if (!result.success)
+    throw new ConfigurationError(result.error.issues.map((issue) => issue.path.join('.')));
+  const config = result.data;
+  if (
+    new Set([
+      config.PREVIEW_API_PROJECT_ID,
+      config.PREVIEW_WEB_PROJECT_ID,
+      config.PRODUCTION_API_PROJECT_ID,
+      config.PRODUCTION_WEB_PROJECT_ID,
+    ]).size !== 4 ||
+    config.NEON_PREVIEW_PROJECT_ID === config.NEON_PRODUCTION_PROJECT_ID ||
+    (config.GITHUB_EVENT_NAME === 'pull_request_target' && config.PREVIEW_ACTION !== 'cleanup')
+  ) {
+    throw new ConfigurationError(['preview isolation']);
+  }
+  return config;
+}
+
+export type PreviewEnv = ReturnType<typeof readPreviewEnv>;

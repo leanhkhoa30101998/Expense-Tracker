@@ -1,0 +1,225 @@
+name: Isolated reviewed PR preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [deploy, cleanup]
+        required: true
+      pr_number:
+        description: Same-repository PR, reviewed by the owner
+        type: string
+        required: true
+      sha:
+        description: Exact reviewed PR head SHA (40 lowercase hexadecimal characters)
+        type: string
+        required: true
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: isolated-preview-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: false
+
+jobs:
+  disabled:
+    if: github.ref == 'refs/heads/main' && vars.PREVIEW_ENABLED != 'true' && inputs.action != 'cleanup'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: echo '::notice::PREVIEW_ENABLED is off. No preview deployment or automatic cleanup ran. Manual cleanup is still available; never disable while preview resources remain.'
+
+  resolve:
+    if: github.ref == 'refs/heads/main' && (vars.PREVIEW_ENABLED == 'true' || inputs.action == 'cleanup')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: api-preview
+    outputs:
+      configuration: ${{ steps.resolve.outputs.configuration }}
+      web_origin: ${{ steps.resolve.outputs.web_origin }}
+      google_client_id: ${{ steps.resolve.outputs.google_client_id }}
+    env:
+      PREVIEW_ACTION: ${{ github.event_name == 'pull_request_target' && 'cleanup' || inputs.action }}
+      PREVIEW_PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+      PREVIEW_SHA: ${{ github.event.pull_request.head.sha || inputs.sha }}
+      PREVIEW_VERCEL_ORG_ID: ${{ vars.PREVIEW_VERCEL_ORG_ID }}
+      PREVIEW_API_PROJECT_ID: ${{ vars.PREVIEW_API_PROJECT_ID }}
+      PREVIEW_WEB_PROJECT_ID: ${{ vars.PREVIEW_WEB_PROJECT_ID }}
+      PRODUCTION_API_PROJECT_ID: ${{ vars.PRODUCTION_API_PROJECT_ID }}
+      PRODUCTION_WEB_PROJECT_ID: ${{ vars.PRODUCTION_WEB_PROJECT_ID }}
+      PRODUCTION_API_ORIGIN: ${{ vars.PRODUCTION_API_ORIGIN }}
+      PRODUCTION_WEB_ORIGIN: ${{ vars.PRODUCTION_WEB_ORIGIN }}
+      PREVIEW_WEB_HOST_PREFIX: ${{ vars.PREVIEW_WEB_HOST_PREFIX }}
+      NEON_PREVIEW_PROJECT_ID: ${{ vars.NEON_PREVIEW_PROJECT_ID }}
+      NEON_PREVIEW_PARENT_ID: ${{ vars.NEON_PREVIEW_PARENT_ID }}
+      NEON_PRODUCTION_PROJECT_ID: ${{ vars.NEON_PRODUCTION_PROJECT_ID }}
+      NEON_PREVIEW_DATABASE: ${{ vars.NEON_PREVIEW_DATABASE }}
+      NEON_PREVIEW_ROLE: ${{ vars.NEON_PREVIEW_ROLE }}
+      PREVIEW_GOOGLE_CLIENT_IDS: ${{ vars.PREVIEW_GOOGLE_CLIENT_IDS }}
+    steps:
+      # Only trusted main is ever checked out in a credentialed job.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: resolve
+        run: pnpm exec tsx apps/api/src/preview.ts resolve
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERCEL_PREVIEW_API_TOKEN: ${{ secrets.VERCEL_PREVIEW_API_TOKEN }}
+          VERCEL_PREVIEW_WEB_TOKEN: ${{ secrets.VERCEL_PREVIEW_WEB_TOKEN }}
+          NEON_PREVIEW_API_KEY: ${{ secrets.NEON_PREVIEW_API_KEY }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+
+  build:
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'deploy'
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # No GitHub environment, deployment token, DB credentials or OIDC permissions here.
+    env:
+      PREVIEW_CONFIGURATION: ${{ needs.resolve.outputs.configuration }}
+      VERCEL_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: orchestrator
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+          path: source
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: orchestrator/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: orchestrator/.nvmrc
+      - run: pnpm install --frozen-lockfile
+        working-directory: orchestrator
+      - run: pnpm install --frozen-lockfile
+        working-directory: source
+      - run: pnpm exec tsx apps/api/src/preview.ts prepare-build ../source
+        working-directory: orchestrator
+      - run: pnpm dlx vercel@65.0.0 build --standalone
+        working-directory: source
+      - name: Exercise packaged PR handler only in the uncredentialed job
+        run: |
+          cp orchestrator/scripts/check-serverless-build.mjs source/node_modules/preview-artifact-check.mjs
+          node source/node_modules/preview-artifact-check.mjs
+      - run: pnpm --filter @expense-tracker/shared build && pnpm --filter web build
+        working-directory: source
+        env:
+          VITE_API_URL: ${{ needs.resolve.outputs.web_origin }}/api/v1
+          VITE_GOOGLE_CLIENT_ID: ${{ needs.resolve.outputs.google_client_id }}
+      - run: pnpm exec tsx apps/api/src/preview.ts pack ../source
+        working-directory: orchestrator
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reviewed-pr-${{ inputs.pr_number }}-${{ inputs.sha }}
+          path: source/node_modules/preview-artifact/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  api:
+    needs: [resolve, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: api-preview
+    env:
+      PREVIEW_CONFIGURATION: ${{ needs.resolve.outputs.configuration }}
+      VERCEL_TELEMETRY_DISABLED: '1'
+    outputs:
+      api_origin: ${{ steps.deploy.outputs.api_origin }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: reviewed-pr-${{ inputs.pr_number }}-${{ inputs.sha }}
+          path: node_modules/preview-artifact/
+      - id: deploy
+        run: pnpm exec tsx apps/api/src/preview.ts deploy-api
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERCEL_PREVIEW_API_TOKEN: ${{ secrets.VERCEL_PREVIEW_API_TOKEN }}
+          NEON_PREVIEW_API_KEY: ${{ secrets.NEON_PREVIEW_API_KEY }}
+
+  web:
+    needs: [resolve, build, api]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: api-preview
+    env:
+      PREVIEW_CONFIGURATION: ${{ needs.resolve.outputs.configuration }}
+      PREVIEW_API_DEPLOYMENT_URL: ${{ needs.api.outputs.api_origin }}
+      VERCEL_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: reviewed-pr-${{ inputs.pr_number }}-${{ inputs.sha }}
+          path: node_modules/preview-artifact/
+      - run: pnpm exec tsx apps/api/src/preview.ts deploy-web
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERCEL_PREVIEW_API_TOKEN: ${{ secrets.VERCEL_PREVIEW_API_TOKEN }}
+          VERCEL_PREVIEW_WEB_TOKEN: ${{ secrets.VERCEL_PREVIEW_WEB_TOKEN }}
+
+  cleanup:
+    if: github.event_name == 'pull_request_target' || inputs.action == 'cleanup'
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: api-preview
+    env:
+      PREVIEW_CONFIGURATION: ${{ needs.resolve.outputs.configuration }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsx apps/api/src/preview.ts cleanup
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERCEL_PREVIEW_API_TOKEN: ${{ secrets.VERCEL_PREVIEW_API_TOKEN }}
+          VERCEL_PREVIEW_WEB_TOKEN: ${{ secrets.VERCEL_PREVIEW_WEB_TOKEN }}
+          NEON_PREVIEW_API_KEY: ${{ secrets.NEON_PREVIEW_API_KEY }}

@@ -123,7 +123,13 @@ export async function createPreviewOutput(
 }
 
 /** Materialize standalone's internal links in the uncredentialed build job only. */
-export async function packPreviewArtifact(config: PreviewEnv, source: URL, destination: URL) {
+export async function packPreviewArtifact(
+  config: PreviewEnv,
+  source: URL,
+  destination: URL,
+  progress: (stage: string) => void = () => {},
+) {
+  progress('pack.resolve');
   const functionRoot = await realpath(new URL('.vercel/output/functions/index.func/', source));
   const sourceRoot = await realpath(source);
   const webRoot = await realpath(new URL('apps/web/dist/', source));
@@ -143,13 +149,16 @@ export async function packPreviewArtifact(config: PreviewEnv, source: URL, desti
     if ((await lstat(target)).isDirectory())
       for (const name of await readdir(target)) await inspect(resolve(target, name), boundary);
   }
+  progress('pack.inspect');
   await inspect(functionRoot, functionRoot);
   await inspect(webRoot, webRoot);
   await mkdir(destination);
+  progress('pack.copy-api');
   await cp(functionRoot, new URL('api/functions/index.func/', destination), {
     recursive: true,
     dereference: true,
   });
+  progress('pack.copy-web');
   await cp(new URL('apps/web/dist/', source), new URL('web/', destination), {
     recursive: true,
     dereference: true,
@@ -163,6 +172,7 @@ export async function packPreviewArtifact(config: PreviewEnv, source: URL, desti
       run: config.GITHUB_RUN_ID,
     }),
   );
+  progress('pack.validate');
   await inspectPreviewArtifact(config, destination);
 }
 

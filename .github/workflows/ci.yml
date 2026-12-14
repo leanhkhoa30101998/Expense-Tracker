@@ -47,6 +47,9 @@ jobs:
       - name: Supply clearly synthetic metadata for static packaging checks
         run: >-
           node -e 'require("fs").writeFileSync("node_modules/release-api-metadata.json", JSON.stringify({id:"dpl_Offline",url:"expense-api-offline.vercel.app",projectId:process.env.VERCEL_API_PROJECT_ID,readyState:"READY",target:"production",meta:{releaseSha:process.env.RELEASE_SHA,releaseComponent:"api"}}))'
+      - name: Inspect public function metadata shape without logging environment values
+        run: >-
+          pnpm exec tsx -e 'import {readFileSync} from "node:fs"; import {previewFunctionSummary} from "./apps/api/src/config/preview-diagnostics.ts"; console.log(JSON.stringify(previewFunctionSummary(JSON.parse(readFileSync(".vercel/output/functions/index.func/.vc-config.json","utf8")))));'
       - name: Pack and inspect real standalone output with synthetic preview identities (no cloud)
         run: pnpm exec tsx apps/api/src/preview.ts pack .
         env:

@@ -8,6 +8,7 @@ import { Client } from 'pg';
 
 import { readPreviewEnv } from './config/env.js';
 import { parseDeploymentOutput } from './config/deployment-output.js';
+import { previewFailureDiagnostic } from './config/preview-diagnostics.js';
 import { authorizeMigration } from './config/migration-guard.js';
 import { readMigrationEnv } from './config/env.js';
 import { PreviewControlPlane } from './config/preview-api.js';
@@ -32,10 +33,12 @@ import { safeReleaseWorkspace } from './config/release-workspace.js';
 import { assertNoBuildSecrets, verifyApiHealth } from './config/release.js';
 
 const root = new URL('../../../', import.meta.url);
+let stage = 'configuration';
 
 async function main() {
   const config = readPreviewEnv();
   const api = new PreviewControlPlane(config);
+  stage = 'command';
   const command = process.argv[2];
   verifyPreviewCommand(config, command);
   async function output(key: string, value: string) {
@@ -77,6 +80,7 @@ async function main() {
     return;
   }
   if (command === 'prepare-build' || command === 'pack') {
+    stage = 'build-environment';
     assertNoBuildSecrets(process.env);
     if (
       config.VERCEL_PREVIEW_API_TOKEN ||
@@ -89,9 +93,12 @@ async function main() {
     )
       throw new Error('PR build must not receive deployment/database credentials.');
     const source = pathToFileURL(resolve(process.argv[3] ?? '.') + sep);
+    stage = 'build-workspace';
     await safeReleaseWorkspace(source);
     if (command === 'pack') {
-      await packPreviewArtifact(config, source, previewArtifactRoot(source));
+      await packPreviewArtifact(config, source, previewArtifactRoot(source), (phase) => {
+        stage = phase;
+      });
       console.log(
         'Preview artifact packed and inspected from standalone API and static web output; no cloud operation.',
       );
@@ -371,7 +378,8 @@ async function main() {
   throw new Error('Unknown preview command.');
 }
 
-await main().catch(() => {
+await main().catch((error: unknown) => {
+  console.error(JSON.stringify(previewFailureDiagnostic(stage, error)));
   console.error(
     'Preview operation stopped: verify approval, immutable PR, artifact, scope and free quota.',
   );

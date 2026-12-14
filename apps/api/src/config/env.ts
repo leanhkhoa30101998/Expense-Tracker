@@ -73,7 +73,7 @@ const envSchema = z
   });
 
 export class ConfigurationError extends Error {
-  constructor(fields: string[]) {
+  constructor(readonly fields: string[]) {
     // Report field names only; invalid values may contain database credentials.
     super(`Cấu hình môi trường không hợp lệ: ${[...new Set(fields)].join(', ')}.`);
     this.name = 'ConfigurationError';

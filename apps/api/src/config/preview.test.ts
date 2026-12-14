@@ -396,4 +396,27 @@ describe('PR artifacts remain data in credentialed jobs', () => {
     expect(text).not.toContain('--prod');
     expect(text.match(/ref: \$\{\{ inputs.sha \}\}/g)).toHaveLength(1);
   });
+  it('sets synthetic GitHub context on the no-secret pack child instead of reserved step env', () => {
+    const text = readFileSync(
+      new URL('../../../../.github/workflows/ci.yml', import.meta.url),
+      'utf8',
+    );
+    const pack = text.slice(
+      text.indexOf('      - name: Pack and inspect real standalone output'),
+      text.indexOf('      - run: pnpm exec tsx apps/api/src/release.ts prepare-web'),
+    );
+    expect(pack).toMatch(
+      /env GITHUB_REF=refs\/heads\/main GITHUB_EVENT_NAME=workflow_dispatch\s+pnpm exec tsx apps\/api\/src\/preview.ts pack \./,
+    );
+    expect(pack).not.toMatch(/^\s+GITHUB_(?:REF|EVENT_NAME):/m);
+    expect(pack).not.toContain('secrets.');
+    // The actual cloud path still refuses a PR or push context.
+    expect(() =>
+      readPreviewEnv({
+        ...base,
+        GITHUB_REF: 'refs/pull/13/merge',
+        GITHUB_EVENT_NAME: 'pull_request',
+      }),
+    ).toThrow();
+  });
 });

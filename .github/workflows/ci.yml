@@ -51,7 +51,10 @@ jobs:
         run: >-
           pnpm exec tsx -e 'import {readFileSync} from "node:fs"; import {previewFunctionSummary} from "./apps/api/src/config/preview-diagnostics.ts"; console.log(JSON.stringify(previewFunctionSummary(JSON.parse(readFileSync(".vercel/output/functions/index.func/.vc-config.json","utf8")))));'
       - name: Pack and inspect real standalone output with synthetic preview identities (no cloud)
-        run: pnpm exec tsx apps/api/src/preview.ts pack .
+        # Runner-reserved GITHUB_* values override step env. Only this no-secret child uses fixtures.
+        run: >-
+          env GITHUB_REF=refs/heads/main GITHUB_EVENT_NAME=workflow_dispatch
+          pnpm exec tsx apps/api/src/preview.ts pack .
         env:
           PREVIEW_ACTION: deploy
           PREVIEW_PR_NUMBER: '1'
@@ -70,8 +73,6 @@ jobs:
           NEON_PREVIEW_DATABASE: expense_tracker
           NEON_PREVIEW_ROLE: expense_tracker_owner
           PREVIEW_GOOGLE_CLIENT_IDS: offline-public-client
-          GITHUB_REF: refs/heads/main
-          GITHUB_EVENT_NAME: workflow_dispatch
       - run: pnpm exec tsx apps/api/src/release.ts prepare-web
       - name: Check generated static rewrite and SPA output
         run: >-

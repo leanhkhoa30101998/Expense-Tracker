@@ -1,7 +1,8 @@
 import { appendFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 
 import { readReleaseEnv } from './config/env.js';
-import { parseDeploymentOutput } from './config/deployment-output.js';
+import { deploymentOutputSummary, parseDeploymentOutput } from './config/deployment-output.js';
+import { previewFailureDiagnostic } from './config/preview-diagnostics.js';
 import { safeReleaseWorkspace } from './config/release-workspace.js';
 import {
   assertNoBuildSecrets,
@@ -15,10 +16,13 @@ import {
 
 const root = new URL('../../../', import.meta.url);
 const output = new URL('.vercel/output/', root);
+let stage = 'configuration';
 
 async function main() {
   const config = readReleaseEnv();
+  stage = 'workspace';
   await safeReleaseWorkspace(root);
+  stage = 'project-link.read';
   const existing = await readFile(new URL('.vercel/project.json', root), 'utf8').catch(
     (error: unknown) => {
       if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined;
@@ -26,7 +30,9 @@ async function main() {
     },
   );
   if (existing) {
+    stage = 'project-link.parse';
     const link = JSON.parse(existing) as { orgId?: unknown; projectId?: unknown };
+    stage = 'project-link.validate';
     if (
       link.orgId !== config.VERCEL_ORG_ID ||
       ![config.VERCEL_API_PROJECT_ID, config.VERCEL_WEB_PROJECT_ID].includes(String(link.projectId))
@@ -35,14 +41,17 @@ async function main() {
   }
   const command = process.argv[2];
   if (command === 'read-api-output') {
-    const deployment = parseDeploymentOutput(
-      await readFile(new URL('node_modules/release-api-url.txt', root), 'utf8'),
-      'production',
-    );
+    stage = 'deployment-output.read';
+    const stdout = await readFile(new URL('node_modules/release-api-url.txt', root), 'utf8');
+    console.error('Deployment output shape:', deploymentOutputSummary(stdout));
+    stage = 'deployment-output.parse';
+    const deployment = parseDeploymentOutput(stdout, 'production');
+    stage = 'workflow-output.write';
     if (!process.env.GITHUB_ENV) throw new Error('Missing workflow environment output.');
     await appendFile(process.env.GITHUB_ENV, `API_DEPLOYMENT_URL=${deployment.url}\n`);
     return;
   }
+  stage = 'release-operation';
   if (command === 'verify-projects') {
     if (!config.VERCEL_TOKEN) throw new Error('Missing deployment verification credentials');
     async function metadata(path: string): Promise<unknown> {
@@ -116,10 +125,16 @@ async function main() {
   throw new Error('Expected verify-projects, prepare-api, verify-api or prepare-web');
 }
 
-await main().catch(() => {
+await main().catch((error: unknown) => {
   // CLI/API payloads and configuration values can contain secrets.
   console.error(
     'Release preparation failed; check trusted project, SHA, environment and build settings.',
+  );
+  console.error(
+    previewFailureDiagnostic(
+      stage,
+      stage === 'deployment-output.parse' && error instanceof Error ? error.cause : error,
+    ),
   );
   process.exitCode = 1;
 });

@@ -8,7 +8,7 @@ import { Client } from 'pg';
 
 import { readPreviewEnv } from './config/env.js';
 import { parseDeploymentOutput } from './config/deployment-output.js';
-import { previewFailureDiagnostic } from './config/preview-diagnostics.js';
+import { PreviewPrismaError, previewFailureDiagnostic } from './config/preview-diagnostics.js';
 import { authorizeMigration } from './config/migration-guard.js';
 import { readMigrationEnv } from './config/env.js';
 import { PreviewControlPlane } from './config/preview-api.js';
@@ -46,7 +46,7 @@ async function main() {
       throw new Error('Expected a workflow output destination.');
     await appendFile(process.env.GITHUB_OUTPUT, `${key}=${value}\n`);
   }
-  async function cli(args: string[], additions: Record<string, string> = {}) {
+  async function cli(args: string[], additions: Record<string, string> = {}, prisma = false) {
     const environment = { ...process.env };
     for (const key of Object.keys(environment))
       if (/(?:TOKEN|KEY|SECRET|DATABASE_URL|DIRECT_URL)/.test(key)) delete environment[key];
@@ -57,14 +57,21 @@ async function main() {
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       let stdout = '';
+      let stderr = '';
       child.stdout.on('data', (data: Buffer) => {
         stdout += data.toString();
         if (stdout.length > 1_000_000) child.kill();
       });
-      child.stderr.resume();
+      child.stderr.on('data', (data: Buffer) => {
+        if (prisma) stderr = (stderr + data.toString()).slice(-65_536);
+      });
       child.once('error', reject);
       child.once('exit', (code) =>
-        code === 0 ? done(stdout.trim()) : reject(new Error('Preview tool failed.')),
+        code === 0
+          ? done(stdout.trim())
+          : reject(
+              prisma ? new PreviewPrismaError(stderr, code) : new Error('Preview tool failed.'),
+            ),
       );
     });
     return result;
@@ -140,6 +147,8 @@ async function main() {
     // New branch-local credentials; reruns reuse the same role without invalidating the old API.
     stage = 'api.branch-role';
     const role = await api.branchRole(branch.id);
+    stage = 'api.database-owner';
+    await api.branchDatabaseOwner(branch.id);
     stage = 'api.endpoints';
     const endpoints = z
       .object({
@@ -193,11 +202,22 @@ async function main() {
       stage = 'api.database-connect';
       await history.connect();
       stage = 'api.database-history';
-      const identity = await history.query<{ name: string; migrations: string | null }>(
-        "SELECT current_database() AS name, to_regclass('public._prisma_migrations')::text AS migrations",
+      const identity = await history.query<{
+        name: string;
+        role: string;
+        canCreate: boolean;
+        migrations: string | null;
+      }>(
+        `SELECT current_database()::text AS name, current_user::text AS role,
+         has_schema_privilege(current_user, 'public', 'CREATE') AS "canCreate",
+         to_regclass('public._prisma_migrations')::text AS migrations`,
       );
-      if (identity.rows[0]?.name !== config.NEON_PREVIEW_DATABASE)
-        throw new Error('Wrong preview database.');
+      if (
+        identity.rows[0]?.name !== config.NEON_PREVIEW_DATABASE ||
+        identity.rows[0].role !== role ||
+        !identity.rows[0].canCreate
+      )
+        throw new Error('Wrong preview database role or schema permission.');
       if (identity.rows[0].migrations) {
         const applied = await history.query<AppliedPreviewMigration>(
           'SELECT migration_name AS name, checksum, finished_at IS NOT NULL AS finished, rolled_back_at IS NOT NULL AS "rolledBack" FROM public._prisma_migrations',
@@ -237,6 +257,7 @@ async function main() {
         NEON_PREVIEW_API_KEY: config.NEON_PREVIEW_API_KEY ?? '',
         GITHUB_TOKEN: config.GITHUB_TOKEN ?? '',
       },
+      true,
     );
     stage = 'api.prepublish-pr';
     await api.checkPR();

@@ -174,4 +174,42 @@ export class PreviewControlPlane {
       await this.neon(`${base}/branches/${branchId}/roles`, 'POST', { role: { name: role } });
     return role;
   }
+
+  /** PG15+ public schema uses pg_database_owner; transfer only this PR's database. */
+  async branchDatabaseOwner(branchId: string) {
+    const c = this.config;
+    const base = `/projects/${c.NEON_PREVIEW_PROJECT_ID}/branches`;
+    const details = z.object({ branch: z.unknown() }).parse(await this.neon(`${base}/${branchId}`));
+    const branch = verifyPreviewBranch(c, details.branch);
+    if (branch.id !== branchId) throw new Error('Preview branch identity changed.');
+    const role = `${c.NEON_PREVIEW_ROLE}_pr_${c.PREVIEW_PR_NUMBER}`;
+    const roles = z.object({ roles: z.array(z.object({ name: z.string() })) });
+    const parent = roles.parse(await this.neon(`${base}/${c.NEON_PREVIEW_PARENT_ID}/roles`));
+    const current = roles.parse(await this.neon(`${base}/${branchId}/roles`));
+    if (
+      parent.roles.some((item) => item.name === role) ||
+      !current.roles.some((item) => item.name === role)
+    )
+      throw new Error('Database owner must be the branch-local PR role.');
+    const path = `${base}/${branchId}/databases/${encodeURIComponent(c.NEON_PREVIEW_DATABASE)}`;
+    const schema = z.object({
+      database: z.object({ branch_id: z.string(), name: z.string(), owner_name: z.string() }),
+    });
+    const read = (value: unknown) => {
+      const { database } = schema.parse(value);
+      if (database.branch_id !== branchId || database.name !== c.NEON_PREVIEW_DATABASE)
+        throw new Error('Wrong preview database identity.');
+      return database;
+    };
+    const database = read(await this.neon(path));
+    if (database.owner_name === role) return;
+    if (database.owner_name !== c.NEON_PREVIEW_ROLE)
+      throw new Error('Unexpected preview database owner.');
+    if (
+      read(await this.neon(path, 'PATCH', { database: { owner_name: role } })).owner_name !==
+        role ||
+      read(await this.neon(path)).owner_name !== role
+    )
+      throw new Error('Preview database ownership update was not verified.');
+  }
 }

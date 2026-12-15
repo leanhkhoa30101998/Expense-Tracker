@@ -123,6 +123,11 @@ Mỗi PR có branch `pr-<n>`, parent phải thuộc chính project preview. Role
 `<NEON_PREVIEW_ROLE>_pr_<n>` được tạo trong đúng branch, không được có trên parent. Rerun giữ
 role/password hiện có, không rotate và không làm API cũ mất kết nối. URL direct chỉ dùng migration;
 runtime chỉ nhận pooled URL và JWT ngẫu nhiên riêng lần deploy. Không seed/copy dữ liệu production.
+Database của đúng branch PR được chuyển owner sang role PR qua Neon API `PATCH database.owner_name`
+sau khi kiểm branch/project/parent, role không kế thừa, tên DB và owner cũ. Readback phải khớp;
+rerun đã đúng owner không đổi lại. Với PostgreSQL 15+, owner này có quyền CREATE trên schema public
+do `pg_database_owner` sở hữu; kết nối direct còn kiểm current_user và quyền CREATE trước migration.
+Không dùng credentials owner của parent cho runtime và không đổi parent hoặc production.
 
 GitHub environment **`api-preview`** phải main-only. Chỉ bước main tin cậy nhận ba secrets:
 

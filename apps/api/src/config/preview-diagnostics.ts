@@ -12,6 +12,48 @@ export class PreviewControlPlaneError extends Error {
   }
 }
 
+const prismaConfigStages = [
+  'configuration',
+  'pr',
+  'neon-scope',
+  'state',
+  'branch',
+  'identity',
+  'definition',
+] as const;
+
+/** Store only bounded codes/enums, never the vendor output used to derive them. */
+export class PreviewPrismaError extends Error {
+  readonly diagnostic;
+  constructor(stderr: string, exitCode: number | null) {
+    super('Preview Prisma command failed.');
+    const codes = [...new Set(stderr.match(/\bP[0-9]{4}\b/g) ?? [])].slice(0, 10);
+    const configStage = prismaConfigStages.find((phase) =>
+      stderr.includes(`PREVIEW_PRISMA_CONFIG_FAILURE:${phase}:`),
+    );
+    const category = configStage
+      ? 'config'
+      : codes.some((code) => ['P1010', 'P3014'].includes(code))
+        ? 'permission'
+        : codes.includes('P1012')
+          ? 'validation'
+          : codes.some((code) => /^P10[0-9]{2}$/.test(code))
+            ? 'connect'
+            : codes.some((code) => /^P3[0-9]{3}$/.test(code))
+              ? 'migration'
+              : 'unknown';
+    this.diagnostic = {
+      exitCode:
+        Number.isInteger(exitCode) && exitCode !== null && exitCode >= 0 && exitCode <= 255
+          ? exitCode
+          : null,
+      codes,
+      category,
+      ...(configStage ? { configStage } : {}),
+    };
+  }
+}
+
 function field(value: unknown) {
   return typeof value === 'string' &&
     /^[A-Za-z_][A-Za-z0-9_.-]{0,79}$/.test(value) &&
@@ -23,6 +65,8 @@ function field(value: unknown) {
 /** Never include error messages, received values, connection strings, stack or filesystem paths. */
 export function previewFailureDiagnostic(stage: string, error: unknown) {
   const phase = /^[a-z-]+(?:\.[a-z-]+)?$/.test(stage) ? stage : 'operation';
+  if (error instanceof PreviewPrismaError)
+    return { stage: phase, kind: 'tool', tool: 'prisma', ...error.diagnostic };
   if (
     error instanceof PreviewControlPlaneError &&
     ['neon', 'vercel', 'github'].includes(error.service) &&

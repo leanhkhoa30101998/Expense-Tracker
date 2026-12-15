@@ -273,6 +273,107 @@ describe('preview identity and credential boundary', () => {
     await expect(api.branchRole('br-pr42')).rejects.toThrow('inherited');
     expect(request.mock.calls.every((call) => call[1] !== 'POST')).toBe(true);
   });
+  it('transfers only the verified PR database to its branch-local role and skips writes on rerun', async () => {
+    const role = 'expense_tracker_owner_pr_42';
+    const database = {
+      name: 'expense_tracker',
+      branch_id: branch.id,
+      owner_name: 'expense_tracker_owner',
+    };
+    const api = new PreviewControlPlane(config());
+    const request = vi
+      .spyOn(api, 'neon')
+      .mockResolvedValueOnce({ branch })
+      .mockResolvedValueOnce({ roles: [] })
+      .mockResolvedValueOnce({ roles: [{ name: role }] })
+      .mockResolvedValueOnce({ database })
+      .mockResolvedValueOnce({ database: { ...database, owner_name: role } })
+      .mockResolvedValueOnce({ database: { ...database, owner_name: role } });
+    await expect(api.branchDatabaseOwner(branch.id)).resolves.toBeUndefined();
+    expect(request.mock.calls[4]).toEqual([
+      '/projects/preview-project/branches/br-pr42/databases/expense_tracker',
+      'PATCH',
+      { database: { owner_name: role } },
+    ]);
+    request
+      .mockReset()
+      .mockResolvedValueOnce({ branch })
+      .mockResolvedValueOnce({ roles: [] })
+      .mockResolvedValueOnce({ roles: [{ name: role }] })
+      .mockResolvedValueOnce({ database: { ...database, owner_name: role } });
+    await expect(api.branchDatabaseOwner(branch.id)).resolves.toBeUndefined();
+    expect(request.mock.calls.every((call) => call[1] !== 'PATCH')).toBe(true);
+  });
+  it.each([
+    { branch_id: 'br-parent' },
+    { name: 'other_database' },
+    { owner_name: 'foreign_owner' },
+  ])('refuses a database mismatch before owner mutation %j', async (overrides) => {
+    const api = new PreviewControlPlane(config());
+    const request = vi
+      .spyOn(api, 'neon')
+      .mockResolvedValueOnce({ branch })
+      .mockResolvedValueOnce({ roles: [] })
+      .mockResolvedValueOnce({ roles: [{ name: 'expense_tracker_owner_pr_42' }] })
+      .mockResolvedValueOnce({
+        database: {
+          name: 'expense_tracker',
+          branch_id: branch.id,
+          owner_name: 'expense_tracker_owner',
+          ...overrides,
+        },
+      });
+    await expect(api.branchDatabaseOwner(branch.id)).rejects.toThrow();
+    expect(request.mock.calls.every((call) => call[1] !== 'PATCH')).toBe(true);
+  });
+  it.each([
+    { id: 'br-other' },
+    { project_id: 'production-project' },
+    { parent_id: 'br-production' },
+    { default: true },
+    { protected: true },
+    { name: 'pr-43' },
+  ])('refuses owner changes outside the exact unprotected PR branch %j', async (overrides) => {
+    const api = new PreviewControlPlane(config());
+    const request = vi
+      .spyOn(api, 'neon')
+      .mockResolvedValue({ branch: { ...branch, ...overrides } });
+    await expect(api.branchDatabaseOwner(branch.id)).rejects.toThrow();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+  it.each([true, false])(
+    'refuses inherited or missing PR owner role before mutation (%s)',
+    async (inherited) => {
+      const role = { name: 'expense_tracker_owner_pr_42' };
+      const api = new PreviewControlPlane(config());
+      const request = vi
+        .spyOn(api, 'neon')
+        .mockResolvedValueOnce({ branch })
+        .mockResolvedValueOnce({ roles: inherited ? [role] : [] })
+        .mockResolvedValueOnce({ roles: [] });
+      await expect(api.branchDatabaseOwner(branch.id)).rejects.toThrow('branch-local');
+      expect(request.mock.calls.every((call) => call[1] !== 'PATCH')).toBe(true);
+    },
+  );
+  it.each(['patch', 'readback'])('rejects an unverified owner update at %s', async (failure) => {
+    const role = 'expense_tracker_owner_pr_42';
+    const database = {
+      name: 'expense_tracker',
+      branch_id: branch.id,
+      owner_name: 'expense_tracker_owner',
+    };
+    const api = new PreviewControlPlane(config());
+    vi.spyOn(api, 'neon')
+      .mockResolvedValueOnce({ branch })
+      .mockResolvedValueOnce({ roles: [] })
+      .mockResolvedValueOnce({ roles: [{ name: role }] })
+      .mockResolvedValueOnce({ database })
+      .mockResolvedValueOnce({
+        database: { ...database, owner_name: failure === 'patch' ? 'foreign' : role },
+      })
+      .mockResolvedValueOnce({ database });
+    await expect(api.branchDatabaseOwner(branch.id)).rejects.toThrow('not verified');
+  });
 });
 
 describe('PR artifacts remain data in credentialed jobs', () => {

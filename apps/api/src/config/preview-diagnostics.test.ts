@@ -2,9 +2,43 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { ConfigurationError } from './env.js';
-import { previewFailureDiagnostic, previewFunctionSummary } from './preview-diagnostics.js';
+import {
+  PreviewControlPlaneError,
+  previewFailureDiagnostic,
+  previewFunctionSummary,
+} from './preview-diagnostics.js';
 
 describe('safe preview diagnostics', () => {
+  it('reports only known control-plane service, method and HTTP status without payload or URL', () => {
+    const error = Object.assign(new PreviewControlPlaneError('neon', 'POST', 409), {
+      message: 'private-body',
+      stack: 'private-stack',
+      url: 'https://private.example/credential',
+      body: 'private-response',
+    });
+    expect(previewFailureDiagnostic('api.branch-role', error)).toEqual({
+      stage: 'api.branch-role',
+      kind: 'http',
+      service: 'neon',
+      method: 'POST',
+      status: 409,
+    });
+    expect(JSON.stringify(previewFailureDiagnostic('api.branch-role', error))).not.toMatch(
+      /private-|message|stack|body|url/,
+    );
+    expect(
+      previewFailureDiagnostic(
+        'api.branch-role',
+        new PreviewControlPlaneError('neon', 'private', 409),
+      ),
+    ).toEqual({ stage: 'api.branch-role', kind: 'operation' });
+    expect(
+      previewFailureDiagnostic(
+        'api.branch-role',
+        new PreviewControlPlaneError('neon', 'POST', 200),
+      ),
+    ).toEqual({ stage: 'api.branch-role', kind: 'operation' });
+  });
   it('identifies configuration field names without printing runtime environment values', () => {
     expect(
       previewFailureDiagnostic(

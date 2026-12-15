@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { PreviewEnv } from './env.js';
+import { PreviewControlPlaneError } from './preview-diagnostics.js';
 import { verifyPreviewBranch, verifyPreviewPR } from './preview.js';
 
 export class PreviewControlPlane {
@@ -41,7 +42,7 @@ export class PreviewControlPlane {
         ? this.config.VERCEL_PREVIEW_API_TOKEN
         : this.config.VERCEL_PREVIEW_WEB_TOKEN;
     const response = await this.response('https://api.vercel.com', path, token, method, body);
-    if (!response.ok) throw new Error('Preview Vercel operation refused.');
+    if (!response.ok) throw new PreviewControlPlaneError('vercel', method, response.status);
     return response.status === 204 ? undefined : await response.json();
   }
 
@@ -53,7 +54,7 @@ export class PreviewControlPlane {
       method,
       body,
     );
-    if (!response.ok) throw new Error('Preview Neon operation refused; check scope or free quota.');
+    if (!response.ok) throw new PreviewControlPlaneError('neon', method, response.status);
     return response.status === 204 ? undefined : await response.json();
   }
 
@@ -63,7 +64,7 @@ export class PreviewControlPlane {
       `/repos/${this.config.GITHUB_REPOSITORY}${path}`,
       this.config.GITHUB_TOKEN,
     );
-    if (!response.ok) throw new Error('Trusted GitHub metadata unavailable.');
+    if (!response.ok) throw new PreviewControlPlaneError('github', 'GET', response.status);
     return await response.json();
   }
 

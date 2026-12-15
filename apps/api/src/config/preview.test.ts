@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { readPreviewEnv } from './env.js';
 import { PreviewControlPlane } from './preview-api.js';
+import { previewFailureDiagnostic } from './preview-diagnostics.js';
 import {
   createPreviewOutput,
   inspectPreviewArtifact,
@@ -117,6 +118,29 @@ afterEach(async () => {
 });
 
 describe('preview identity and credential boundary', () => {
+  it('retains refused control-plane status without reading or reflecting private response data', async () => {
+    const credentialed = readPreviewEnv({ ...base, NEON_PREVIEW_API_KEY: 'private-key' });
+    const response = new Response('private-response-body', { status: 409 });
+    const body = vi.spyOn(response, 'json');
+    const api = new PreviewControlPlane(
+      credentialed,
+      vi.fn<typeof fetch>().mockResolvedValue(response),
+    );
+    const error: unknown = await api
+      .neon('/private/path', 'POST', { private: 'body' })
+      .catch((e: unknown) => e);
+    expect(previewFailureDiagnostic('api.branch-role', error)).toEqual({
+      stage: 'api.branch-role',
+      kind: 'http',
+      service: 'neon',
+      method: 'POST',
+      status: 409,
+    });
+    expect(body).not.toHaveBeenCalled();
+    expect(JSON.stringify(previewFailureDiagnostic('api.branch-role', error))).not.toContain(
+      'private',
+    );
+  });
   it('refuses a deploy command in a cleanup lifecycle before any control-plane operation', () => {
     expect(() => verifyPreviewCommand(config(), 'deploy-api')).not.toThrow();
     expect(() => verifyPreviewCommand(config(), 'cleanup')).toThrow('lifecycle');

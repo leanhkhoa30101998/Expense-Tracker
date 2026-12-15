@@ -122,17 +122,25 @@ async function main() {
     );
     return;
   }
+  stage = 'runtime-workspace';
   await safeReleaseWorkspace(root);
+  stage = 'runtime-pr';
   await api.checkPR();
   if (command === 'deploy-api') {
+    stage = 'api.vercel-scope';
     await api.checkVercelScope('api');
+    stage = 'api.neon-scope';
     await api.checkNeonScope();
+    stage = 'api.artifact';
     await createPreviewOutput(config, root, previewArtifactRoot(root), 'api');
+    stage = 'api.branch';
     const branch = await api.branch(true);
     if (!branch) throw new Error('Missing preview branch.');
     const neonBase = `/projects/${config.NEON_PREVIEW_PROJECT_ID}`;
     // New branch-local credentials; reruns reuse the same role without invalidating the old API.
+    stage = 'api.branch-role';
     const role = await api.branchRole(branch.id);
+    stage = 'api.endpoints';
     const endpoints = z
       .object({
         endpoints: z.array(z.object({ id: z.string(), branch_id: z.string(), type: z.string() })),
@@ -156,8 +164,11 @@ async function main() {
       url.searchParams.set('sslmode', 'require');
       return url.toString();
     }
+    stage = 'api.connection-pooled';
     const database = await connection(true);
+    stage = 'api.connection-direct';
     const direct = await connection(false);
+    stage = 'api.migration-identity';
     await authorizeMigration(
       readMigrationEnv({
         ...process.env,
@@ -171,6 +182,7 @@ async function main() {
         NEON_ENDPOINT_ID: endpoint.id,
       }),
     );
+    stage = 'api.migration-files';
     const files = await previewMigrationFiles(api);
     const history = new Client({
       connectionString: direct,
@@ -178,7 +190,9 @@ async function main() {
       statement_timeout: 15_000,
     });
     try {
+      stage = 'api.database-connect';
       await history.connect();
+      stage = 'api.database-history';
       const identity = await history.query<{ name: string; migrations: string | null }>(
         "SELECT current_database() AS name, to_regclass('public._prisma_migrations')::text AS migrations",
       );
@@ -193,6 +207,7 @@ async function main() {
     } finally {
       await history.end();
     }
+    stage = 'api.schema-write';
     const directory = new URL('node_modules/preview-schema/', root);
     await mkdir(directory);
     for (const [path, bytes] of files) {
@@ -204,6 +219,7 @@ async function main() {
       new URL('node_modules/preview-state.json', root),
       JSON.stringify({ branch: branch.id, endpoint: endpoint.id }),
     );
+    stage = 'api.migrate';
     await cli(
       [
         '--filter',
@@ -222,7 +238,9 @@ async function main() {
         GITHUB_TOKEN: config.GITHUB_TOKEN ?? '',
       },
     );
+    stage = 'api.prepublish-pr';
     await api.checkPR();
+    stage = 'api.publish';
     const result = await cli(
       [
         'dlx',
@@ -252,7 +270,9 @@ async function main() {
         NODE_ENV: 'production',
       },
     );
+    stage = 'api.output-parse';
     const emitted = parseDeploymentOutput(result, 'preview');
+    stage = 'api.deployment-identity';
     const deployment = verifyPreviewDeployment(
       config,
       await api.vercel('api', `/v13/deployments/${emitted.id}`),
@@ -260,7 +280,9 @@ async function main() {
     );
     if (deployment.id !== emitted.id || `https://${deployment.url}` !== emitted.url)
       throw new Error('Preview CLI/API deployment identity mismatch.');
+    stage = 'api.health';
     await verifyApiHealth(`https://${deployment.url}`);
+    stage = 'api.workflow-output';
     await output('api_origin', emitted.url);
     return;
   }

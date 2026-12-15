@@ -2,6 +2,16 @@ import { ZodError } from 'zod';
 
 import { ConfigurationError } from './env.js';
 
+export class PreviewControlPlaneError extends Error {
+  constructor(
+    readonly service: 'neon' | 'vercel' | 'github',
+    readonly method: string,
+    readonly status: number,
+  ) {
+    super('Preview control-plane operation refused.');
+  }
+}
+
 function field(value: unknown) {
   return typeof value === 'string' &&
     /^[A-Za-z_][A-Za-z0-9_.-]{0,79}$/.test(value) &&
@@ -13,6 +23,21 @@ function field(value: unknown) {
 /** Never include error messages, received values, connection strings, stack or filesystem paths. */
 export function previewFailureDiagnostic(stage: string, error: unknown) {
   const phase = /^[a-z-]+(?:\.[a-z-]+)?$/.test(stage) ? stage : 'operation';
+  if (
+    error instanceof PreviewControlPlaneError &&
+    ['neon', 'vercel', 'github'].includes(error.service) &&
+    ['GET', 'POST', 'PATCH', 'DELETE'].includes(error.method) &&
+    Number.isInteger(error.status) &&
+    error.status >= 400 &&
+    error.status <= 599
+  )
+    return {
+      stage: phase,
+      kind: 'http',
+      service: error.service,
+      method: error.method,
+      status: error.status,
+    };
   if (error instanceof ConfigurationError)
     return { stage: phase, kind: 'configuration', fields: error.fields.map(field) };
   if (error instanceof ZodError)

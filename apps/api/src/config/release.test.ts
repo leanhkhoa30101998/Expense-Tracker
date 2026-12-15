@@ -181,4 +181,22 @@ describe('production release guards and routing', () => {
     expect(workflow).not.toContain('pull_request:');
     expect(workflow).not.toContain('vercel pull');
   });
+  it('binds each production CLI publish to its component project alongside the organization', () => {
+    const workflow = readFileSync(
+      new URL('../../../../.github/workflows/api-migrate.yml', import.meta.url),
+      'utf8',
+    );
+    expect(workflow).toContain('VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}');
+    const steps = workflow.split(/^ {6}- /m);
+    for (const [name, project] of [
+      ['Deploy prebuilt API', 'VERCEL_API_PROJECT_ID'],
+      ['Publish prebuilt web', 'VERCEL_WEB_PROJECT_ID'],
+    ]) {
+      const step = steps.find((value) => value.startsWith(`name: ${name}`));
+      expect(step).toBeDefined();
+      expect(step).toContain('deploy --prebuilt --prod');
+      expect(step).toContain(`VERCEL_PROJECT_ID: \${{ vars.${project} }}`);
+      expect(step?.match(/VERCEL_PROJECT_ID:/g)).toHaveLength(1);
+    }
+  });
 });

@@ -65,6 +65,7 @@ jobs:
           --meta releaseSha=${{ github.sha }} --meta releaseComponent=api
           > node_modules/release-api-url.txt
         env:
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
@@ -88,4 +89,5 @@ jobs:
           pnpm dlx vercel@65.0.0 deploy --prebuilt --prod --yes --json
           --meta releaseSha=${{ github.sha }} --meta releaseComponent=web
         env:
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

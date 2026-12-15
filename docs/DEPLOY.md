@@ -1,9 +1,10 @@
 # Triển khai v1.0 — Vercel Hobby và Neon Free
 
-Trạng thái task 5.5 ngày 14/12/2026: đã provision hai Neon Free và bốn Vercel Hobby projects,
-main-only GitHub environments/public vars, năm encrypted secrets, policy được chủ dự án cho phép,
-hai static preview bootstrap và truy vấn readonly PrismaNeon pooled thực. Chưa nghiệm thu ứng dụng
-production đăng nhập Google, PR preview thật với Vercel tokens scoped, hoặc PWA thiết bị thật.
+Trạng thái task 5.5 ngày 15/12/2026: production đã migrate và phát hành API/web cùng commit
+`6789f97`; HTTP qua origin web và rewrite đã đạt. Hai Neon Free và bốn Vercel Hobby projects,
+main-only GitHub environments/public vars, tám encrypted secrets và OAuth client ID công khai đã
+cấu hình. Hai preview projects có static bootstrap; ứng dụng PR preview thật, Google login/tạo chi/reload,
+refresh/logout và PWA thiết bị thật vẫn chờ nghiệm thu.
 Task vẫn chưa tick. Giữ gói miễn phí, không thêm phương thức thanh toán; đối chiếu
 [Neon pricing](https://neon.com/pricing) và [Vercel Hobby](https://vercel.com/docs/plans/hobby) tại lúc
 thao tác vì hạn mức có thể thay đổi.
@@ -81,9 +82,10 @@ Thứ tự bắt buộc của workflow:
    generate Prisma client, build shared và API cùng commit. Standalone đóng gói dependencies. Kiểm artifact không chứa dependency ngoài function, runtime Node 22, dưới 250 MB; pin Singapore trong .vc-config và thử HTTP health/auth/production dev-login không mở DB.
 3. Guard gọi Neon API: project/branch/endpoint read-write phải khớp direct/pooler URL; production
    chỉ default branch `main`. Sau đó Prisma migrate deploy bằng schema/migrations cùng checkout.
-4. Migration thành công mới deploy API `--prebuilt --prod`. `--env NAME` lấy giá trị từ process env
+4. Migration thành công mới deploy API `--prebuilt --prod`. Mỗi bước publish đặt `VERCEL_PROJECT_ID`
+   đúng API hoặc web bên cạnh `VERCEL_ORG_ID`; không chỉ dựa vào local project link. `--env NAME` lấy giá trị từ process env
    trong CLI, không nội suy secret vào shell/argv. Không dùng `--build-env` cho credentials.
-5. CLI deploy luôn dùng `--json`; parser chung đọc status ok/deployment.url/READY/target, từ chối bare URL hoặc JSON lỗi mà không in payload. Lấy URL deployment bất biến; Vercel API phải xác nhận READY, đúng API project và metadata
+5. CLI deploy luôn dùng `--json`; parser chung đọc hai shape chính thức CLI65: raw deployment hoặc agent wrapper có status ok/deployment. Cùng kiểm ID/HTTPS origin/READY/target, không fallback raw từ wrapper lỗi; từ chối bare URL hoặc JSON lỗi mà không in payload. Lấy URL deployment bất biến; Vercel API phải xác nhận READY, đúng API project và metadata
    `releaseSha` bằng commit hiện tại. Gọi HTTP health thực phải 200 và status ok trước khi tiếp tục; chỉ ghi allowlist metadata công khai ra file tạm.
 6. Build **shared + web** không DB/Neon/JWT/Vercel token. `VITE_API_URL` trỏ origin web;
    static Build Output API rewrite `^/api/(.*)$` sang API vừa xác minh, giữ `/api/v1/...`;
@@ -98,6 +100,19 @@ link hay xoá file môi trường của workspace đang dùng để né guard.
 CLI 65 chạy JS trên Windows đã dùng cho local acceptance 5.4. CLI 68/69 gặp lỗi symlink native
 builder trên máy Windows này; đây không phải bằng chứng build/deploy cloud của 65 đã đạt.
 CI có job Linux standalone thực không credentials; nó kiểm cả artifact và static web packaging bằng metadata tổng hợp, không chứng minh deployment cloud. Windows standalone build local đã dừng vì EPERM tạo directory symlink; không đổi thiết lập bảo mật hệ điều hành để né lỗi.
+
+Bằng chứng production ngày 15/12/2026: [release 49590680155](https://github.com/leanhkhoa30101998/Expense-Tracker/actions/runs/49590680155)
+thành công ở commit `6789f97`. [Web production](https://expense-tracker-web-sage-psi.vercel.app)
+trả HTTP200 tại `/`, `/login`, `/wallets`, `/reports` và manifest. Qua chính origin web,
+`/api/v1/health` trả 200 với status ok, `/api/v1/me` trả 401 và `/api/v1/auth/dev-login` trả 404.
+Đây là bằng chứng release/rewrite và auth guard, chưa chứng minh phiên Google hay thao tác tài chính.
+[PR14](https://github.com/leanhkhoa30101998/Expense-Tracker/pull/14) sửa project binding;
+[PR15](https://github.com/leanhkhoa30101998/Expense-Tracker/pull/15) sửa hai shape JSON theo source CLI65,
+giữ xác minh live metadata/project/SHA/HTTP. Full suite triển khai preview trước đó đạt 505 tests;
+Linux CI kiểm standalone build/pack/inspect thực và ba viewport, không dùng Windows fixture thay cho build thật.
+Cả năm job [CI PR15](https://github.com/leanhkhoa30101998/Expense-Tracker/actions/runs/49590055194)
+và [CI main `6789f97`](https://github.com/leanhkhoa30101998/Expense-Tracker/actions/runs/49590683073)
+đều thành công trước nghiệm thu production cùng SHA.
 Tham khảo [Vercel build](https://vercel.com/docs/cli/build),
 [prebuilt deploy và runtime env](https://vercel.com/docs/cli/deploy),
 [tắt automatic Git deploy](https://vercel.com/docs/project-configuration/git-configuration).
@@ -180,19 +195,21 @@ Trạng thái công khai đã xác minh 14/12/2026: production Neon `restless-tr
 `prj_aw8lFFJfTZs6im9fwDPySGwFhfJF`, preview web `prj_tHccIQ718HqJ1yNdegzIvo93fQky`; đều Node22,
 Root Directory đúng và chưa có Git link tự deploy. Đây là identities công khai, không phải credentials.
 Kiểm chứng readonly ngày 14/12/2026: PrismaNeon qua pooled URL production đọc được database
-`expense_tracker` và PostgreSQL 16.16 (SELECT với kết quả cast text). Chưa migrate/ghi dữ liệu
-hoặc coi truy vấn này là nghiệm thu login/deployment.
+`expense_tracker` và PostgreSQL 16.16 (SELECT với kết quả cast text). Release ngày 15/12 sau đó
+đã migrate production; truy vấn readonly ban đầu không thay cho nghiệm thu login.
 
-Cập nhật quyền đã được chủ dự án cho phép: `api-production` hiện có bốn encrypted secrets
-`JWT_SECRET`, `DIRECT_URL`, `DATABASE_URL`, `NEON_API_KEY`; Neon key chỉ có scope production project.
+Cập nhật quyền đã được chủ dự án cho phép: `api-production` hiện có năm encrypted secrets
+`JWT_SECRET`, `DIRECT_URL`, `DATABASE_URL`, `NEON_API_KEY`, `VERCEL_TOKEN`; Neon key chỉ có scope production project.
 Vercel Authentication đã được tắt và đọc lại `ssoProtection=null` trên đúng bốn project mới;
 project cũ không bị thay đổi. Chủ dự án cũng đã cho phép tạo preview Neon key và lưu encrypted
-`api-preview/NEON_PREVIEW_API_KEY`, chỉ có scope `fragrant-rain-92539075`. Tổng hiện tại năm
-environment secrets (bốn production, một preview); key preview không tạo key/project hoặc đọc project khác.
+`api-preview/NEON_PREVIEW_API_KEY`, chỉ có scope `fragrant-rain-92539075`, cùng hai secrets
+`VERCEL_PREVIEW_API_TOKEN`, `VERCEL_PREVIEW_WEB_TOKEN`. Tổng hiện tại tám environment secrets;
+key preview không tạo key/project hoặc đọc project khác.
 Không ghi giá trị secret vào repository, artifact hoặc tài liệu.
 
-**Còn chờ:** OAuth client/origins, Vercel deployment tokens và
-nghiệm thu token scope/runtime thật. Token preview cần đúng hai project scopes riêng, không dùng production token.
+OAuth public client ID và ba Vercel tokens đã lưu; **còn chờ** kiểm scope token preview thực,
+origin Google literal của PR cụ thể và runtime PR thật. Token preview cần đúng hai project scopes riêng,
+không dùng production token. Giữ `PREVIEW_ENABLED=false` đến khi reviewer xác nhận điều kiện bật cờ.
 Vercel tự coi deployment đầu của project mới là production. Hai trusted static bootstrap đã xong:
 API `dpl_7xxBuBxEYqE9FQNzEacQ8fFH8FAJ`, web `dpl_Bhe9DhtiUFnKZcJQDZDba3U1pbKH`; cả hai READY,
 target production, metadata bootstrap=true, root HTTP 200 placeholder và health 404. Chúng không
@@ -200,7 +217,7 @@ chứa ứng dụng/DB credentials, không đổi Root Directory/Node22/framewor
 PR deployments tiếp theo vẫn phải target preview (`null`) và dùng đúng project-scoped token.
 CLI stdout bootstrap thực là JSON (kể cả khi không truyền cờ), vì vậy mọi deploy hiện truyền
 `--json` và dùng parser chung; sau parse vẫn phải đối chiếu live API/project/SHA/target/HTTP health.
-CI Linux sẽ kiểm pack/inspect trên standalone build thực; fixture tests không thay thế bằng chứng
+CI Linux đã kiểm pack/inspect trên standalone build thực ([run 49423461285](https://github.com/leanhkhoa30101998/Expense-Tracker/actions/runs/49423461285)); fixture tests không thay thế bằng chứng
 đó hoặc nghiệm thu preview cloud thật.
 ## 5. Google OAuth và cookies
 
@@ -209,6 +226,10 @@ chính xác `http://localhost:5173` và `https://<web-project>.vercel.app`. **Kh
 `https://*.vercel.app`, không nhập `/api/v1` hoặc URL API. Preview cần từng origin literal tương ứng.
 Màn consent ở Testing và thêm email chủ dự án làm test user. Hướng dẫn chính thức: [Google Web client ID](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). Dùng cùng Web client ID ở
 `VITE_GOOGLE_CLIENT_ID` và trong `GOOGLE_CLIENT_IDS`. ID công khai không phải client secret.
+Production origin hiện là `https://expense-tracker-web-sage-psi.vercel.app`; client ID công khai
+`370463812570-fbdvv86cv49gr0k7jk4iaf1ephikn4r6.apps.googleusercontent.com` đã cấu hình trong hai environments.
+PR nghiệm thu phải chốt số PR/SHA và hostname alias trước, rồi thêm đúng origin literal đó vào Google;
+không suy ra origin preview từ URL bootstrap hoặc đánh dấu Google login đạt từ HTTP health.
 
 Browser luôn gọi `${WEB_ORIGIN}/api/v1`; Vercel rewrite chuyển request và Set-Cookie. Cookie
 host-only, HttpOnly, Secure, SameSite=Lax giữ path `/api/v1` và `/api/v1/auth`; không thêm Domain

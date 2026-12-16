@@ -307,3 +307,63 @@ it('lists only the issuer’s pending invitations and rejects revoked or expired
   expect((await ledger(guest)).id).toBe(guestLedger.id);
   expect((await ledger(host)).members).toHaveLength(1);
 });
+
+it('only lets the owner remove a member and preserves the removed member’s own history', async () => {
+  const host = await login('host');
+  const guest = await login('guest');
+  const other = await login('other');
+  const member = await login('member');
+  const hostId = (await ledger(host)).id;
+  const guestId = (await ledger(guest)).id;
+  const { expense } = await postExpense(guest, guestId, guest, '1500', 'Ghi chú của thành viên');
+  const memberInvitation = await invite(host, hostId, member.email);
+  expect((await accept(member, memberInvitation.token)).statusCode).toBe(200);
+  const alternate = await invite(member, hostId, guest.email);
+  const invitation = await invite(host, hostId, guest.email);
+  expect((await accept(guest, invitation.token)).statusCode).toBe(200);
+  const pending = await invite(guest, hostId, other.email);
+  const removeMember = (actor: Member, targetId: string) =>
+    app.inject({
+      method: 'DELETE',
+      url: `${base}/ledger/members/${targetId}`,
+      headers: headers(actor, hostId),
+    });
+
+  expect((await removeMember(guest, host.id)).statusCode).toBe(403);
+  expect((await removeMember(host, host.id)).statusCode).toBe(409);
+  expect((await removeMember(host, other.id)).statusCode).toBe(404);
+  const removed = await removeMember(host, guest.id);
+  expect(removed.statusCode, removed.body).toBe(200);
+  expect((await ledger(host)).members.map(({ userId }) => userId)).toEqual([host.id, member.id]);
+  expect((await ledger(guest)).id).not.toBe(hostId);
+  expect(await entries(host)).toHaveLength(0);
+  expect(await entries(guest)).toMatchObject([{ id: expense.id, createdById: guest.id }]);
+  expect((await accept(other, pending.token)).statusCode).toBe(404);
+  expect((await accept(guest, alternate.token, (await ledger(guest)).id)).statusCode).toBe(404);
+});
+
+it('passes ownership to the longest-standing member when the owner leaves', async () => {
+  const host = await login('host');
+  const next = await login('next');
+  const latest = await login('latest');
+  const hostId = (await ledger(host)).id;
+  for (const member of [next, latest]) {
+    const invitation = await invite(host, hostId, member.email);
+    expect((await accept(member, invitation.token)).statusCode).toBe(200);
+  }
+  const departed = await app.inject({
+    method: 'POST',
+    url: `${base}/ledger/leave`,
+    headers: headers(host, hostId),
+    payload: {},
+  });
+  expect(departed.statusCode, departed.body).toBe(200);
+  expect((await ledger(next)).members.map(({ userId }) => userId)).toEqual([next.id, latest.id]);
+  const removed = await app.inject({
+    method: 'DELETE',
+    url: `${base}/ledger/members/${latest.id}`,
+    headers: headers(next, hostId),
+  });
+  expect(removed.statusCode, removed.body).toBe(200);
+  expect((await ledger(next)).members.map(({ userId }) => userId)).toEqual([next.id]);
+});

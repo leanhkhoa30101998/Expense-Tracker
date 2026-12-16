@@ -73,6 +73,24 @@ export function useLeaveLedger() {
   });
 }
 
+export function useRemoveLedgerMember() {
+  const scope = useFinancialScope();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      scope.request(`/ledger/members/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        schema: ledgerSchema,
+        notify: false,
+      }),
+    onSuccess: async (next) => {
+      const queryKey = ledgerQueryKey(next.viewerId);
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<Ledger>(queryKey, next);
+    },
+  });
+}
+
 export function useAcceptLedgerInvitation() {
   const client = useQueryClient();
   return useMutation({

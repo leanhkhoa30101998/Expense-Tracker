@@ -100,6 +100,44 @@ async function movements(a: Wallet, b: Wallet) {
 }
 
 describe('wallets CRUD and SQL balances', () => {
+  it('lists and restores an archived wallet without exposing it across ledgers', async () => {
+    const wallet = await create('Ví cũ', '100');
+    const second = await create('Ví khác', '10');
+    await movements(wallet, second);
+    await archive(wallet.id);
+    const archived = (requestHeaders: Record<string, string>) =>
+      app.inject({ method: 'GET', url: '/api/v1/wallets/archived', headers: requestHeaders });
+    const restore = (requestHeaders: Record<string, string>) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/wallets/${wallet.id}/restore`,
+        headers: requestHeaders,
+      });
+    expect((await archived(headers)).json()).toMatchObject({
+      wallets: [{ id: wallet.id, balance: '-570' }],
+    });
+    expect((await list()).total).toBe('230');
+    const other = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/dev-login',
+      headers: NATIVE_HEADERS,
+      payload: { email: 'other@example.test' },
+    });
+    const outsider = {
+      ...NATIVE_HEADERS,
+      authorization: `Bearer ${other.json<{ accessToken: string }>().accessToken}`,
+    };
+    expect((await archived(outsider)).json()).toEqual({ wallets: [] });
+    expect((await restore(outsider)).statusCode).toBe(404);
+    expect((await restore(headers)).json()).toMatchObject({
+      id: wallet.id,
+      balance: '-570',
+      archivedAt: null,
+    });
+    expect((await restore(headers)).statusCode).toBe(200);
+    expect((await archived(headers)).json()).toEqual({ wallets: [] });
+    expect((await list()).total).toBe('-340');
+  });
   it('lists the seeded wallet; creates defaults and preserves omitted fields on PATCH', async () => {
     expect((await list()).wallets).toHaveLength(1);
     const response = await app.inject({

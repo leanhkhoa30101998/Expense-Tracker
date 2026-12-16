@@ -39,6 +39,13 @@ export function createWalletsService(repo: WalletsRepo) {
       const rows = await repo.list(ledgerId);
       return { wallets: rows.map(walletDto), total: rows[0]?.total ?? '0' };
     },
+    async listArchived(ledgerId: string) {
+      const rows = await repo.listArchived(ledgerId);
+      return { wallets: rows.map(walletDto) };
+    },
+    restore(ledgerId: string, id: string) {
+      return write(() => repo.restore(ledgerId, id));
+    },
     create(ledgerId: string, actorId: string, input: CreateWalletInput) {
       return write(() => repo.create(ledgerId, actorId, input));
     },

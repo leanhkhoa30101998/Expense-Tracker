@@ -1,4 +1,5 @@
 import {
+  archivedWalletsResponseSchema,
   createWalletSchema,
   updateWalletSchema,
   idParamsSchema,
@@ -20,6 +21,16 @@ export const walletsRoutes: FastifyPluginCallbackZod<{
   app.addHook('onRequest', hooks.authenticate);
   app.get('', { schema: { response: { 200: walletsResponseSchema } } }, (request) =>
     run(request, (service, ledgerId) => service.list(ledgerId)),
+  );
+  app.get(
+    '/archived',
+    { schema: { response: { 200: archivedWalletsResponseSchema } } },
+    (request) => run(request, (service, ledgerId) => service.listArchived(ledgerId)),
+  );
+  app.post(
+    '/:id/restore',
+    { schema: { params: idParamsSchema, response: { 200: walletSchema } } },
+    (request) => run(request, (service, ledgerId) => service.restore(ledgerId, request.params.id)),
   );
   app.post(
     '',

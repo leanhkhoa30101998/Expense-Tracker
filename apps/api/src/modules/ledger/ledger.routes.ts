@@ -67,5 +67,15 @@ export const ledgerRoutes: FastifyPluginCallbackZod<{
   app.post('/ledger/leave', { schema: { response: { 200: ledgerSchema } } }, (request) =>
     service.leave(requireAuth(request).userId, request.headers['x-ledger-id']),
   );
+  app.delete(
+    '/ledger/members/:id',
+    { schema: { params: idParamsSchema, response: { 200: ledgerSchema } } },
+    (request) =>
+      service.removeMember(
+        requireAuth(request).userId,
+        request.headers['x-ledger-id'],
+        request.params.id,
+      ),
+  );
   done();
 };

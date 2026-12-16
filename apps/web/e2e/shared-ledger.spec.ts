@@ -88,19 +88,34 @@ test('shares historical notes with four members, filters authors and handles dep
       const guestPage = await context.newPage();
       guests.push({ ...guest, page: guestPage });
 
-      await page.getByRole('textbox', { name: 'Email người được mời' }).fill(guest.email);
+      const emailField = page.getByRole('textbox', { name: 'Email người được mời' });
+      await emailField.fill(guest.email);
       const response = page.waitForResponse(
         (result) =>
           result.request().method() === 'POST' && result.url().endsWith('/ledger/invitations'),
+        { timeout: 12_000 },
       );
-      await page.getByRole('button', { name: 'Tạo lời mời' }).click();
+      await emailField.press('Enter');
       const invitation = await response;
       expect(invitation.status()).toBe(201);
       const { token } = (await invitation.json()) as { token: string };
       const link = page.getByRole('textbox', { name: 'Liên kết lời mời' });
       await expect(link).toHaveValue(`${webUrl}/invitations/accept#${token}`);
 
+      if (index === 0) await context.clearCookies();
       await guestPage.goto(await link.inputValue());
+      if (index === 0) {
+        await expect(
+          guestPage.getByText('Đăng nhập bằng tài khoản nhận lời mời để tiếp tục.'),
+        ).toBeVisible();
+        expect(new URL(guestPage.url()).hash).toBe(`#${token}`);
+        const login = await context.request.post(`${testApiUrl}/auth/dev-login`, {
+          headers: webHeaders,
+          data: { email: guest.email, name },
+        });
+        expect(login.ok()).toBeTruthy();
+        await guestPage.reload();
+      }
       await guestPage.getByRole('button', { name: 'Chấp nhận lời mời' }).click();
       await expect(guestPage.getByText(host.note, { exact: true })).toBeVisible();
       await expect(guestPage.getByText(guest.note, { exact: true })).toBeVisible();
@@ -135,6 +150,30 @@ test('shares historical notes with four members, filters authors and handles dep
     await expect(page.getByText(host.note, { exact: true })).toBeVisible();
     await expect(page.getByText(editedNote, { exact: true })).toHaveCount(0);
     expect((await getLedger(page.context())).members).toHaveLength(3);
+
+    const removed = guests[0]!;
+    await page.goto('/settings');
+    await page.getByRole('button', { name: `Mời ${removed.name} rời sổ`, exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: `Mời ${removed.name} rời sổ`, exact: true }),
+    ).toHaveCount(0);
+    expect((await getLedger(page.context())).members).toHaveLength(2);
+    await removed.page.goto('/');
+    await expect(removed.page.getByText(removed.note, { exact: true })).toBeVisible();
+    await expect(removed.page.getByText(host.note, { exact: true })).toHaveCount(0);
+
+    await selected.page.goto('/wallets');
+    const hideWallet = selected.page.getByRole('button', { name: 'Ẩn ví Chi tiêu', exact: true });
+    await hideWallet.click();
+    await selected.page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Ẩn ví', exact: true })
+      .click();
+    await expect(hideWallet).toHaveCount(0);
+    await selected.page.getByRole('button', { name: 'Xem ví đã ẩn' }).click();
+    await selected.page.getByRole('button', { name: 'Khôi phục ví Chi tiêu' }).click();
+    await expect(hideWallet).toBeVisible();
   } finally {
     await Promise.all(guestContexts.map((context) => context.close()));
   }

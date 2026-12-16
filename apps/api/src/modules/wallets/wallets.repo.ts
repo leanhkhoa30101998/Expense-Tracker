@@ -8,7 +8,7 @@ export type WalletBalance = Wallet & { balance: string; total: string };
 
 // Aggregate each movement independently to avoid multiplying rows across joins.
 // NUMERIC arithmetic also permits totals beyond PostgreSQL BIGINT.
-export function walletBalances(db: Reader, ledgerId: string, id?: string) {
+export function walletBalances(db: Reader, ledgerId: string, id?: string, archived = false) {
   return db.$queryRaw<WalletBalance[]>(Prisma.sql`
     WITH movements AS (
       SELECT "walletId" AS id,
@@ -24,7 +24,7 @@ export function walletBalances(db: Reader, ledgerId: string, id?: string) {
     active AS (
       SELECT w.*, (w."initialBalance"::numeric + COALESCE(t.amount, 0)) AS calculated
       FROM "Wallet" w LEFT JOIN totals t ON t.id = w.id
-      WHERE w."ledgerId" = ${ledgerId} AND w."archivedAt" IS NULL
+      WHERE w."ledgerId" = ${ledgerId} AND w."archivedAt" ${archived ? Prisma.sql`IS NOT NULL` : Prisma.sql`IS NULL`}
     )
     SELECT *, calculated::text AS balance, SUM(calculated) OVER ()::text AS total FROM active
     ${id === undefined ? Prisma.empty : Prisma.sql`WHERE id = ${id}`}
@@ -47,6 +47,17 @@ export function createWalletsRepo(db: Prisma.TransactionClient) {
   return {
     list(ledgerId: string) {
       return walletBalances(db, ledgerId);
+    },
+    listArchived(ledgerId: string) {
+      return walletBalances(db, ledgerId, undefined, true);
+    },
+    async restore(ledgerId: string, id: string) {
+      const result = await db.wallet.updateMany({
+        where: { ledgerId, id },
+        data: { archivedAt: null },
+      });
+      if (!result.count) return null;
+      return (await walletBalances(db, ledgerId, id))[0] ?? null;
     },
     async create(ledgerId: string, actorId: string, input: CreateWalletInput) {
       const wallet = await db.wallet.create({

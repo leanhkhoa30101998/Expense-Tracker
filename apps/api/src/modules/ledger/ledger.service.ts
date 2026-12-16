@@ -59,6 +59,18 @@ function verifyScope(expected: string | string[] | undefined, id: string, requir
 }
 
 export function createLedgerService(repo: LedgerRepo) {
+  async function detach(
+    tx: Parameters<typeof splitLedger>[0],
+    membership: Awaited<ReturnType<typeof activeMembership>>,
+  ) {
+    const now = new Date();
+    const target = await createLedger(tx, { data: { requiresWriteScope: true } });
+    await splitLedger(tx, membership.ledgerId, target.id, membership.userId, now);
+    await updateMembership(tx, { where: { id: membership.id }, data: { leftAt: now } });
+    await createMembership(tx, { data: { userId: membership.userId, ledgerId: target.id } });
+    return target.id;
+  }
+
   return {
     read(userId: string) {
       return repo.transaction(async (tx) => {
@@ -173,7 +185,14 @@ export function createLedgerService(repo: LedgerRepo) {
         }
         await mergeLedgers(tx, source.id, invite.ledgerId);
         await updateMembership(tx, { where: { id: current.id }, data: { leftAt: now } });
-        const next = await createMembership(tx, { data: { userId, ledgerId: invite.ledgerId } });
+        const destination = await ledgerDto(tx, invite.ledgerId, userId);
+        const lastMember = destination.members.at(-1);
+        const joinedAt = lastMember
+          ? new Date(Math.max(now.getTime(), Date.parse(lastMember.joinedAt) + 1))
+          : now;
+        const next = await createMembership(tx, {
+          data: { userId, ledgerId: invite.ledgerId, joinedAt },
+        });
         await updateLedger(tx, {
           where: { id: invite.ledgerId },
           data: { requiresWriteScope: true },
@@ -192,12 +211,35 @@ export function createLedgerService(repo: LedgerRepo) {
         verifyScope(expected, source.id, source.requiresWriteScope);
         if (source.members.length < 2)
           throw new AppError('LEDGER_ALREADY_SOLO', 409, 'Bạn đang dùng sổ một mình.');
-        const now = new Date();
-        const target = await createLedger(tx, { data: { requiresWriteScope: true } });
-        await splitLedger(tx, source.id, target.id, userId, now);
-        await updateMembership(tx, { where: { id: membership.id }, data: { leftAt: now } });
-        await createMembership(tx, { data: { userId, ledgerId: target.id } });
-        return ledgerDto(tx, target.id, userId);
+        return ledgerDto(tx, await detach(tx, membership), userId);
+      });
+    },
+    removeMember(userId: string, expected: string | string[] | undefined, memberId: string) {
+      return repo.transaction(async (tx) => {
+        const membership = await lockMembership(tx, userId, true);
+        const source = await ledgerDto(tx, membership.ledgerId, userId);
+        verifyScope(expected, source.id, source.requiresWriteScope);
+        if (source.members[0]?.userId !== userId)
+          throw new AppError('LEDGER_OWNER_REQUIRED', 403, 'Chỉ chủ sổ mới có thể xóa thành viên.');
+        if (memberId === userId)
+          throw new AppError('LEDGER_OWNER_SELF_REMOVAL', 409, 'Bạn có thể dùng chức năng Rời sổ.');
+        if (!source.members.some((member) => member.userId === memberId))
+          throw new AppError('LEDGER_MEMBER_NOT_FOUND', 404, 'Không tìm thấy thành viên trong sổ.');
+        const account = await loadInvitedUser(tx, {
+          where: { id: memberId },
+          select: { email: true },
+        });
+        await updateInvitations(tx, {
+          where: {
+            ledgerId: source.id,
+            email: account.email.trim().toLowerCase(),
+            acceptedAt: null,
+            revokedAt: null,
+          },
+          data: { revokedAt: new Date() },
+        });
+        await detach(tx, await activeMembership(tx, memberId));
+        return ledgerDto(tx, source.id, userId);
       });
     },
   };

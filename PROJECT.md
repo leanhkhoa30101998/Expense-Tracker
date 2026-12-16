@@ -332,6 +332,8 @@ Mọi route trừ `/health` và `/auth/*` yêu cầu đăng nhập. Route tài c
 | GET / DELETE | `/me/sessions`, `/me/sessions/:id` | `{ sessions }` các phiên đang hiệu lực, có `isCurrent` / đăng xuất từng thiết bị (gắn `revokedAt`, 204; phiên của người khác → 404) |
 | GET / POST | `/wallets` | 200: `{ wallets, total }` ví đang hoạt động kèm `balance` (total chỉ cộng ví đang hoạt động, có thể âm) / 201: ví vừa tạo |
 | PATCH / DELETE | `/wallets/:id` | 200: ví sau khi sửa (gồm `initialBalance` dù đã có giao dịch) / 204: ẩn (archive), kể cả xoá lặp lại |
+| GET | `/wallets/archived` | 200: `{ wallets }` chỉ gồm ví đã ẩn trong sổ đang dùng, cùng số dư tính từ lịch sử |
+| POST | `/wallets/:id/restore` | 200: khôi phục ví trong sổ đang dùng, giữ lịch sử và số dư; ngoài sổ trả 404 |
 | GET / POST | `/categories?type=EXPENSE` | 200: `{ categories }` đang hoạt động, lọc type tuỳ chọn / 201: danh mục vừa tạo |
 | PATCH / DELETE | `/categories/:id` | 200: danh mục sau sửa / 204: ẩn, kể cả xoá lặp lại |
 | PUT | `/categories/order` | `[{ id, sortOrder }]`, cập nhật nguyên tử một phần danh sách; 204 |

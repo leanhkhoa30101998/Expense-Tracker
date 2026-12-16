@@ -111,10 +111,10 @@ export function Journal() {
             <h2>{vi.dailyEntries}</h2>
           </div>
           {activeLedger && activeLedger.members.length > 1 && (
-            <label className="flex flex-wrap items-center gap-2">
-              {ledgerVi.filter}
+            <label className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-5 py-2 text-sm">
+              <span className="font-medium text-muted-foreground">{ledgerVi.filter}</span>
               <select
-                className="min-h-11 min-w-0 max-w-full rounded-md border px-3"
+                className="min-h-11 min-w-28 max-w-full rounded-lg border border-border bg-background px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                 value={authorFilter}
                 onChange={(event) => setAuthor(event.target.value)}
               >

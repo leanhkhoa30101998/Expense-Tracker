@@ -421,3 +421,15 @@ export const ledgerVi = {
   invitationInvalid: 'Lời mời không hợp lệ, đã hết hạn hoặc dành cho tài khoản khác.',
   invitationActionFailed: 'Không thực hiện được thao tác. Vui lòng thử lại.',
 };
+
+export const exportVi = {
+  title: 'Xuất giao dịch CSV',
+  description: 'Chọn khoảng ngày để tải giao dịch trong sổ hiện tại.',
+  from: 'Từ ngày',
+  to: 'Đến ngày',
+  invalidRange: 'Chọn khoảng ngày hợp lệ. Ngày kết thúc phải từ ngày bắt đầu trở đi.',
+  saveFailed: 'Không thể lưu tệp CSV. Vui lòng thử lại.',
+  saved: 'Đã tạo tệp CSV.',
+  saving: 'Đang xuất CSV…',
+  save: 'Tải tệp CSV',
+};

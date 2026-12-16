@@ -344,7 +344,7 @@ Mọi route trừ `/health` và `/auth/*` yêu cầu đăng nhập. Route tài c
 | GET | `/stats/overview?month=2026-12` | 200: `{ totals, previousTotals, topCategories, wallets, total }` |
 | GET | `/reports/by-category?type&year&month?` | 200: `{ categories: [{ category, amount }], total }`; bỏ `month` = cả năm |
 | GET | `/reports/monthly?type&year` | 200: `{ months: [{ month, amount }], total }`, đủ 12 tháng |
-| GET | `/export.csv?from&to` | v1.1 — CSV UTF-8 BOM |
+| GET | `/export.csv?from&to` | CSV UTF-8 BOM cho các giao dịch còn hiệu lực trong sổ đang dùng. Gồm hai đầu khoảng ngày, giữ số tiền VND dạng số nguyên và tên người ghi. Vượt 5.000 giao dịch hoặc 4 MiB trả 422 để người dùng thu hẹp khoảng ngày. |
 
 ### Contract API v2
 
@@ -427,8 +427,11 @@ Các quy tắc v1 về sổ riêng và ownerId mô tả hành vi đang có. Cho 
 - [ ] **5.6** Sao lưu miễn phí: GitHub Actions chạy `pg_dump` hằng tuần, mã hoá bằng `age` rồi lưu thành artifact (giữ 90 ngày). *Nghiệm thu:* có bản backup đầu tiên và đã thử restore vào DB local.
 
 ### Phase 6 — v1.1
-- [ ] **6.1** Export CSV qua `platform.saveFile`.
-- [ ] **6.2** Tìm kiếm giao dịch theo ghi chú.
+
+Ngày 16/12/2026, chủ dự án yêu cầu triển khai 6.1 rồi 6.2 trong lúc các mục nghiệm thu 5.5 và backup 5.6 vẫn theo dõi riêng. Hai tính năng được kiểm thử local với dữ liệu thử và phạm vi sổ đang hoạt động.
+
+- [x] **6.1** Xuất giao dịch trong khoảng ngày (gồm hai đầu) ra CSV UTF-8 BOM qua `platform.saveFile`. *Nghiệm thu:* giữ số tiền VND chính xác, giữ giao dịch còn hiệu lực của ví/danh mục đã ẩn, chặn công thức từ dữ liệu nhập và cô lập dữ liệu giữa các sổ. **Review PASS:** Cài đặt → Xuất giao dịch CSV, lint/typecheck, 558 test và Playwright tải tệp thực ở 390×844, 820×1180, 1440×900.
+- [ ] **6.2** Tìm giao dịch theo ghi chú trong sổ đang hoạt động. *Nghiệm thu:* chỉ trả các khoản còn hiệu lực, tìm qua nhiều ngày, phân trang ổn định và có trạng thái rỗng/lỗi trên giao diện.
 
 ### Phase 7 — v1.2: App iOS/Android
 - [ ] **7.1** Thêm Capacitor 8 vào `apps/web`, adapter `platform/native` (secure storage, Google Sign-In, Filesystem/Share, Haptics). *Nghiệm thu:* chạy được trên Android emulator và iOS simulator, đăng nhập Google native.

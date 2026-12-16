@@ -12,6 +12,10 @@ Mở **Cài đặt → Thành viên trong sổ**, nhập email và tạo lời m
 
 Để ngừng dùng chung, mở **Cài đặt → Thành viên trong sổ → Rời sổ**. Các khoản do người rời ghi vẫn đi theo họ nếu từng được người khác sửa. Các thành viên còn lại tiếp tục dùng sổ hiện tại.
 
+Chủ sổ là người tham gia lâu nhất trong số các thành viên hiện tại. Chủ sổ có thể chọn **Mời rời sổ** cạnh tên thành viên và xác nhận. Thành viên được mời rời giữ các khoản họ đã ghi trong sổ đang dùng mới. Lời mời chưa dùng do họ gửi hoặc nhận trong sổ cũ hết hiệu lực. Nếu chủ sổ tự rời, quyền quản lý chuyển cho thành viên tham gia lâu nhất còn lại.
+
+Để hiện lại ví, mở **Ví → Ví đã ẩn → Xem ví đã ẩn → Khôi phục**. Ví trở lại danh sách và bộ chọn với số dư tính từ lịch sử hiện có.
+
 ## Contract dự kiến cho mục 7–9 của PROJECT.md
 
 - Dữ liệu dùng Ledger và Membership. Mỗi user có tối đa một membership hoạt động. Không phân loại sổ. Backfill mỗi tài khoản hiện có vào một sổ một người, giữ ngày, tiền VND, ID, người tạo và lịch sử xoá mềm.

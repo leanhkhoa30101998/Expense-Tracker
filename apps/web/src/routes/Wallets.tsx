@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { ArrowLeftRight, Plus, Pencil, EyeOff } from 'lucide-react';
 import { formatVnd, type Wallet } from '@expense-tracker/shared';
-import { useWallets } from '@/features/wallets/api';
+import { useArchivedWallets, useRestoreWallet, useWallets } from '@/features/wallets/api';
 import { CategoryIcon } from '@/components/category-icons';
 import { WalletSheet } from '@/components/WalletSheet';
 import { TransferForm } from '@/components/TransferForm';
@@ -11,6 +11,9 @@ import { AsyncState } from '@/components/AsyncState';
 import { vi } from '@/lib/i18n/vi';
 
 export function Wallets() {
+  const [showArchived, setShowArchived] = useState(false);
+  const archived = useArchivedWallets(showArchived);
+  const restore = useRestoreWallet();
   const query = useWallets(),
     walletWrites = useIsMutating({ mutationKey: ['wallet-write'] }),
     transferWrites = useIsMutating({ mutationKey: ['transfer-write'] });
@@ -172,6 +175,60 @@ export function Wallets() {
           )}
         </>
       )}
+      <section className="workspace-panel p-4" aria-labelledby="archived-wallets-title">
+        <h3 id="archived-wallets-title">Ví đã ẩn</h3>
+        <Button
+          variant="outline"
+          className="mt-2"
+          aria-expanded={showArchived}
+          onClick={() => {
+            setShowArchived((visible) => !visible);
+            restore.reset();
+          }}
+        >
+          {showArchived ? 'Thu gọn' : 'Xem ví đã ẩn'}
+        </Button>
+        {showArchived && (
+          <div className="mt-3 space-y-2">
+            {archived.isPending ? (
+              <AsyncState kind="loading" title="Đang tải ví đã ẩn" />
+            ) : archived.isError ? (
+              <AsyncState
+                kind="error"
+                title="Không tải được ví đã ẩn"
+                onRetry={() => void archived.refetch()}
+              />
+            ) : archived.data.wallets.length === 0 ? (
+              <p>Chưa có ví đã ẩn.</p>
+            ) : (
+              <ul className="space-y-2">
+                {archived.data.wallets.map((wallet) => (
+                  <li key={wallet.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 break-words">
+                      <strong>{wallet.name}</strong>
+                      <p>{formatVnd(BigInt(wallet.balance))}</p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      disabled={!!writes}
+                      aria-label={`Khôi phục ví ${wallet.name}`}
+                      onClick={() => {
+                        void restore
+                          .mutateAsync(wallet.id)
+                          .then(() => heading.current?.focus())
+                          .catch(() => {});
+                      }}
+                    >
+                      Khôi phục
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {restore.isError && <p role="alert">Không khôi phục được ví. Vui lòng thử lại.</p>}
+          </div>
+        )}
+      </section>
       {editor?.kind === 'transfer' ? (
         <TransferForm
           key={editor.id}

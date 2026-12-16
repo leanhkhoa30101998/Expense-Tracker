@@ -44,6 +44,8 @@ export const walletSchema = walletReferenceSchema.extend({
   sortOrder: z.number().int().min(0),
   createdAt: timestampSchema,
 });
+export const archivedWalletsResponseSchema = z.strictObject({ wallets: z.array(walletSchema) });
+
 export const walletsResponseSchema = z.strictObject({
   wallets: z.array(walletSchema),
   total: moneyStringSchema,

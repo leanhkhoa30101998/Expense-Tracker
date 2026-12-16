@@ -4,13 +4,16 @@ import { ResponsiveSheet } from '@/components/layout/ResponsiveSheet';
 import { ApiError } from '@/lib/api-client';
 import { ledgerVi, vi } from '@/lib/i18n/vi';
 import { platform } from '@/platform';
-import { useLedgerInvitations, useLeaveLedger } from './api';
+import { useLedgerInvitations, useLeaveLedger, useRemoveLedgerMember } from './api';
 import { useLedgerContext } from './context';
 
 export function LedgerSettings() {
   const active = useLedgerContext();
   const invitations = useLedgerInvitations();
   const leave = useLeaveLedger();
+  const remove = useRemoveLedgerMember();
+  const [removeTarget, setRemoveTarget] = useState<{ userId: string; name: string }>();
+  const removeButton = useRef<HTMLButtonElement>(null);
   const [email, setEmail] = useState('');
   const [link, setLink] = useState<{ id: string; url: string }>();
   const [copyStatus, setCopyStatus] = useState('');
@@ -18,6 +21,8 @@ export function LedgerSettings() {
   const leaveButton = useRef<HTMLButtonElement>(null);
   const id = useId();
   if (!active) return null;
+  const ownerId = active.ledger.members[0]?.userId;
+  const isOwner = ownerId === active.ledger.viewerId;
   const invite = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (invitations.create.isPending) return;
@@ -46,9 +51,26 @@ export function LedgerSettings() {
       <h2 id={id}>{ledgerVi.members}</h2>
       <ul className="space-y-1">
         {active.ledger.members.map((member) => (
-          <li key={member.userId}>
-            {member.name}
-            {member.userId === active.ledger.viewerId ? ` (${ledgerVi.me})` : ''}
+          <li key={member.userId} className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {member.name}
+              {member.userId === active.ledger.viewerId ? ` (${ledgerVi.me})` : ''}
+              {member.userId === ownerId ? ' · Chủ sổ' : ''}
+            </span>
+            {isOwner && member.userId !== ownerId && (
+              <Button
+                type="button"
+                variant="outline"
+                aria-label={`Mời ${member.name} rời sổ`}
+                onClick={(event) => {
+                  removeButton.current = event.currentTarget;
+                  remove.reset();
+                  setRemoveTarget(member);
+                }}
+              >
+                Mời rời sổ
+              </Button>
+            )}
           </li>
         ))}
       </ul>
@@ -120,6 +142,43 @@ export function LedgerSettings() {
           {ledgerVi.leave}
         </Button>
       )}
+      <ResponsiveSheet
+        open={removeTarget !== undefined}
+        onOpenChange={(open) => {
+          if (!open && !remove.isPending) setRemoveTarget(undefined);
+        }}
+        returnFocusRef={removeButton}
+        title={`Mời ${removeTarget?.name ?? ''} rời sổ`}
+        description="Thành viên này sẽ giữ các khoản họ đã ghi. Họ sẽ mất quyền xem và sửa các khoản còn lại trong sổ."
+      >
+        <div className="grid gap-3">
+          {remove.isError && (
+            <p role="alert">
+              {remove.error instanceof ApiError
+                ? remove.error.message
+                : ledgerVi.invitationActionFailed}
+            </p>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={remove.isPending}
+            onClick={() => setRemoveTarget(undefined)}
+          >
+            {vi.cancel}
+          </Button>
+          <Button
+            type="button"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (removeTarget)
+                remove.mutate(removeTarget.userId, { onSuccess: () => setRemoveTarget(undefined) });
+            }}
+          >
+            Xác nhận
+          </Button>
+        </div>
+      </ResponsiveSheet>
       <ResponsiveSheet
         open={confirmLeave}
         onOpenChange={setConfirmLeave}

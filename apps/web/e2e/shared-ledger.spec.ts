@@ -53,7 +53,14 @@ async function seedAccount(context: BrowserContext, name: string) {
     },
   });
   expect(expense.status()).toBe(201);
-  return { name, email, note, id: user.id };
+  return { name, email, note, id: user.id, walletId: wallets[0]!.id };
+}
+
+async function activeWalletIds(context: BrowserContext) {
+  const response = await context.request.get(`${testApiUrl}/wallets`);
+  expect(response.ok()).toBeTruthy();
+  const { wallets } = (await response.json()) as { wallets: { id: string }[] };
+  return wallets.map(({ id }) => id).sort();
 }
 
 test('shares historical notes with four members, filters authors and handles departure', async ({
@@ -162,6 +169,11 @@ test('shares historical notes with four members, filters authors and handles dep
     await removed.page.goto('/');
     await expect(removed.page.getByText(removed.note, { exact: true })).toBeVisible();
     await expect(removed.page.getByText(host.note, { exact: true })).toHaveCount(0);
+    expect(await activeWalletIds(page.context())).toEqual(
+      [host.walletId, guests[2]!.walletId].sort(),
+    );
+    expect(await activeWalletIds(removed.page.context())).toEqual([removed.walletId]);
+    expect(await activeWalletIds(selected.page.context())).toEqual([selected.walletId]);
 
     await selected.page.goto('/wallets');
     const hideWallet = selected.page.getByRole('button', { name: 'Ẩn ví Chi tiêu', exact: true });
@@ -174,6 +186,14 @@ test('shares historical notes with four members, filters authors and handles dep
     await selected.page.getByRole('button', { name: 'Xem ví đã ẩn' }).click();
     await selected.page.getByRole('button', { name: 'Khôi phục ví Chi tiêu' }).click();
     await expect(hideWallet).toBeVisible();
+    const activeList = await selected.page.locator('.wallet-list').boundingBox();
+    const archivedPanel = await selected.page
+      .getByRole('region', { name: 'Ví đã ẩn' })
+      .boundingBox();
+    expect(archivedPanel!.y - (activeList!.y + activeList!.height)).toBeGreaterThanOrEqual(16);
+    expect(
+      await selected.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    ).toBe(true);
   } finally {
     await Promise.all(guestContexts.map((context) => context.close()));
   }

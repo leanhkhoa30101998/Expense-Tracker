@@ -210,6 +210,21 @@ it('grows one ledger from one to four members, then moves only the departing aut
   });
 
   const sharedWalletEntry = await postExpense(third, sharedId, host, '123', 'Chi qua ví của nhóm');
+  const guestWalletId = originalEntries[3]!.walletId;
+  await db.wallet.update({ where: { id: guestWalletId }, data: { initialBalance: 9000n } });
+  const retainedEntry = await postExpense(host, sharedId, third, '321', 'Nhóm chi qua ví khách');
+  const retainedTransfer = await app.inject({
+    method: 'POST',
+    url: `${base}/transfers`,
+    headers: { ...headers(host, sharedId), 'idempotency-key': randomUUID() },
+    payload: {
+      fromWalletId: guestWalletId,
+      toWalletId: originalEntries[0]!.walletId,
+      occurredOn: '2026-12-16',
+      amount: '200',
+    },
+  });
+  expect(retainedTransfer.statusCode, retainedTransfer.body).toBe(201);
   const left = await app.inject({
     method: 'POST',
     url: `${base}/ledger/leave`,
@@ -224,6 +239,7 @@ it('grows one ledger from one to four members, then moves only the departing aut
   expect((await entries(host)).map(({ id }) => id).sort()).toEqual(
     originalEntries
       .slice(0, 3)
+      .concat(retainedEntry.expense)
       .map(({ id }) => id)
       .sort(),
   );
@@ -234,9 +250,41 @@ it('grows one ledger from one to four members, then moves only the departing aut
   const remapped = departed.find(({ id }) => id === sharedWalletEntry.expense.id)!;
   expect(remapped.walletId).not.toBe(sharedWalletEntry.expense.walletId);
   expect(remapped.categoryId).not.toBe(sharedWalletEntry.expense.categoryId);
-  expect(await db.wallet.findUniqueOrThrow({ where: { id: remapped.walletId } })).toMatchObject({
+  const departingHistoryWallet = await db.wallet.findUniqueOrThrow({
+    where: { id: remapped.walletId },
+  });
+  expect(departingHistoryWallet.archivedAt).toBeInstanceOf(Date);
+  expect(departingHistoryWallet).toMatchObject({
     ledgerId: solo.id,
     initialBalance: 0n,
+    historyOnly: true,
+  });
+  expect(await db.wallet.findUniqueOrThrow({ where: { id: guestWalletId } })).toMatchObject({
+    ledgerId: solo.id,
+    initialBalance: 9000n,
+    archivedAt: null,
+  });
+  expect(departed.find(({ id }) => id === originalEntries[3]!.id)?.walletId).toBe(guestWalletId);
+  const retained = (await entries(host)).find(({ id }) => id === retainedEntry.expense.id)!;
+  expect(retained.walletId).not.toBe(guestWalletId);
+  const retainedHistoryWallet = await db.wallet.findUniqueOrThrow({
+    where: { id: retained.walletId },
+  });
+  expect(retainedHistoryWallet.archivedAt).toBeInstanceOf(Date);
+  expect(retainedHistoryWallet).toMatchObject({
+    ledgerId: sharedId,
+    initialBalance: 0n,
+    historyOnly: true,
+  });
+  expect(
+    await db.transfer.findUniqueOrThrow({
+      where: { id: retainedTransfer.json<{ id: string }>().id },
+    }),
+  ).toMatchObject({
+    ledgerId: sharedId,
+    fromWalletId: retained.walletId,
+    toWalletId: originalEntries[0]!.walletId,
+    amount: 200n,
   });
   expect(
     await db.wallet.findUniqueOrThrow({ where: { id: sharedWalletEntry.expense.walletId } }),
@@ -253,14 +301,21 @@ it('grows one ledger from one to four members, then moves only the departing aut
   if (retry.statusCode === 201)
     expect(retry.json<Entry>()).toMatchObject({ id: remapped.id, walletId: remapped.walletId });
   else expect(retry.statusCode, retry.body).toBe(409);
-  expect(await db.transaction.count()).toBe(5);
+  const retainedRetry = await app.inject({
+    method: 'POST',
+    url: `${base}/transactions`,
+    headers: { ...headers(host, sharedId), 'idempotency-key': retainedEntry.key },
+    payload: retainedEntry.payload,
+  });
+  expect(retainedRetry.statusCode, retainedRetry.body).toBe(409);
+  expect(await db.transaction.count()).toBe(6);
 
   const nextInvitation = await invite(host, sharedId, third.email);
   const rejoin = await accept(third, nextInvitation.token, solo.id);
   expect(rejoin.statusCode, rejoin.body).toBe(200);
   expect(rejoin.json<Ledger>().id).toBe(sharedId);
   expect((await ledger(host)).members).toHaveLength(4);
-  expect(await entries(host)).toHaveLength(5);
+  expect(await entries(host)).toHaveLength(6);
 });
 
 it('lists only the issuer’s pending invitations and rejects revoked or expired links', async () => {

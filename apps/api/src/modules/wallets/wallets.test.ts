@@ -100,6 +100,20 @@ async function movements(a: Wallet, b: Wallet) {
 }
 
 describe('wallets CRUD and SQL balances', () => {
+  it('keeps history-only wallets out of both lists and prevents restoring them', async () => {
+    const historical = await db.wallet.create({
+      data: { ownerId, name: 'Tham chiếu lịch sử', archivedAt: new Date(), historyOnly: true },
+    });
+    const archived = await app.inject({ method: 'GET', url: '/api/v1/wallets/archived', headers });
+    expect(archived.json()).toEqual({ wallets: [] });
+    expect((await list()).wallets.map(({ id }) => id)).not.toContain(historical.id);
+    const restored = await app.inject({
+      method: 'POST',
+      url: `/api/v1/wallets/${historical.id}/restore`,
+      headers,
+    });
+    expect(restored.statusCode).toBe(404);
+  });
   it('lists and restores an archived wallet without exposing it across ledgers', async () => {
     const wallet = await create('Ví cũ', '100');
     const second = await create('Ví khác', '10');

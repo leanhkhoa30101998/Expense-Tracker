@@ -16,6 +16,8 @@ Chủ sổ là người tham gia lâu nhất trong số các thành viên hiện
 
 Để hiện lại ví, mở **Ví → Ví đã ẩn → Xem ví đã ẩn → Khôi phục**. Ví trở lại danh sách và bộ chọn với số dư tính từ lịch sử hiện có.
 
+Với sổ đã tách bằng luồng cũ, cần đối chiếu ví gốc, bản sao và giao dịch phát sinh sau khi tách trước khi trả ví về đúng sổ. Migration chỉ thêm dấu nhận biết ví tham chiếu cho các lần tách mới.
+
 ## Contract dự kiến cho mục 7–9 của PROJECT.md
 
 - Dữ liệu dùng Ledger và Membership. Mỗi user có tối đa một membership hoạt động. Không phân loại sổ. Backfill mỗi tài khoản hiện có vào một sổ một người, giữ ngày, tiền VND, ID, người tạo và lịch sử xoá mềm.
@@ -23,7 +25,7 @@ Chủ sổ là người tham gia lâu nhất trong số các thành viên hiện
 - Giữ nguyên ví và danh mục của các thành viên, kể cả khi trùng tên. Giữ liên kết giao dịch và lịch sử. Đề xuất phân biệt tên trùng bằng nhãn người ghi hoặc nguồn, không tự gộp số dư.
 - API tài chính suy ra sổ từ membership của phiên. Đề xuất GET /ledger cho sổ hiện tại, POST /ledger/invitations để mời, POST /ledger-invitations/accept để chấp nhận và bộ lọc createdById cho danh sách giao dịch. Chấp nhận ID người ghi xuất hiện trong dữ liệu sổ hiện tại. Phạm vi truy cập được kiểm tra ở server.
 - Màn xác nhận lời mời nói rõ lịch sử và ghi chú cũ sẽ hiển thị cho thành viên mới và tất cả thành viên hiện tại. Sau khi nhận, tải lại sổ và xoá cache tài chính cũ. Nếu sổ thay đổi khi một form đang mở, yêu cầu tải lại trước khi ghi.
-- Mời từng người bằng liên kết gắn email, hết hạn sau 7 ngày theo đề xuất hiện tại. Khi một người rời, họ giữ các giao dịch và ghi chú do mình ghi, gồm cả mục cũ và mục đã xoá mềm. Các thành viên còn lại tiếp tục dùng sổ hiện tại. Ai sửa lần cuối không làm đổi người ghi. Người rời nhận một sổ đang dùng riêng với các bản ghi của mình. Giữ các tham chiếu ví và danh mục cần thiết bằng bản sao cấu hình trong sổ đích, không sao chép giao dịch của người kia. Chuyển tiền phân theo người tạo và giữ đủ hai ví tham chiếu. Tính lại số dư theo dữ liệu còn lại trong từng sổ. Giá trị số dư ban đầu chỉ giữ ở ví gốc để tránh nhân đôi.
+- Mời từng người bằng liên kết gắn email, hết hạn sau 7 ngày theo đề xuất hiện tại. Khi một người rời, họ giữ các giao dịch và ghi chú do mình ghi, gồm cả mục cũ và mục đã xoá mềm. Các thành viên còn lại tiếp tục dùng sổ hiện tại. Ai sửa lần cuối không làm đổi người ghi. Người rời nhận một sổ đang dùng riêng với các bản ghi của mình. Ví gốc và số dư ban đầu đi theo người sở hữu. Nếu lịch sử của một bên còn tham chiếu ví thuộc bên kia, giữ một bản tham chiếu chỉ đọc với số dư ban đầu bằng 0. Bản này không xuất hiện trong danh sách ví, bộ chọn hoặc mục khôi phục. Chuyển tiền phân theo người tạo và giữ đủ hai ví tham chiếu. Tính lại số dư theo dữ liệu còn lại trong từng sổ.
 
 ## Nghiệm thu thiết kế
 

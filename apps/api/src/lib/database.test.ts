@@ -146,8 +146,8 @@ describe('initial PostgreSQL schema', () => {
       include: { wallet: true, category: true },
     });
     expect(wallet.initialBalance).toBe(-500n);
-    expect(history.wallet.archivedAt).toEqual(archivedAt);
-    expect(history.category.archivedAt).toEqual(archivedAt);
+    expect(history.wallet?.archivedAt).toEqual(archivedAt);
+    expect(history.category?.archivedAt).toEqual(archivedAt);
   });
 
   it('enforces idempotency uniqueness within owner and operation scopes', async () => {

@@ -35,18 +35,18 @@ async function write(action: () => Promise<WalletBalance | null>) {
 }
 export function createWalletsService(repo: WalletsRepo) {
   return {
-    async list(ownerId: string) {
-      const rows = await repo.list(ownerId);
+    async list(ledgerId: string) {
+      const rows = await repo.list(ledgerId);
       return { wallets: rows.map(walletDto), total: rows[0]?.total ?? '0' };
     },
-    create(ownerId: string, input: CreateWalletInput) {
-      return write(() => repo.create(ownerId, input));
+    create(ledgerId: string, actorId: string, input: CreateWalletInput) {
+      return write(() => repo.create(ledgerId, actorId, input));
     },
-    update(ownerId: string, id: string, input: UpdateWalletInput) {
-      return write(() => repo.update(ownerId, id, input));
+    update(ledgerId: string, id: string, input: UpdateWalletInput) {
+      return write(() => repo.update(ledgerId, id, input));
     },
-    async archive(ownerId: string, id: string) {
-      if (!(await repo.archive(ownerId, id))) throw notFound();
+    async archive(ledgerId: string, id: string) {
+      if (!(await repo.archive(ledgerId, id))) throw notFound();
     },
   };
 }

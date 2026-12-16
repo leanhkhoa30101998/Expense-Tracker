@@ -19,6 +19,7 @@ function walletDto(wallet: Wallet) {
   };
 }
 function dto(row: TransferRow): Transfer {
+  if (!row.fromWallet || !row.toWallet) throw new AppError('NOT_FOUND', 404, 'Không tìm thấy ví.');
   return {
     id: row.id,
     fromWalletId: row.fromWalletId,
@@ -41,9 +42,9 @@ function decode(value: string) {
 }
 export function createTransfersService(repo: TransfersRepo) {
   return {
-    async list(ownerId: string, query: TransferQuery) {
+    async list(ledgerId: string, query: TransferQuery) {
       const rows = await repo.list(
-        ownerId,
+        ledgerId,
         query,
         query.cursor === undefined ? undefined : decode(query.cursor),
       );
@@ -59,7 +60,7 @@ export function createTransfersService(repo: TransfersRepo) {
             : null,
       };
     },
-    async create(ownerId: string, key: string, input: CreateTransferInput) {
+    async create(ledgerId: string, actorId: string, key: string, input: CreateTransferInput) {
       const normalized = {
         fromWalletId: input.fromWalletId,
         toWalletId: input.toWalletId,
@@ -68,11 +69,11 @@ export function createTransfersService(repo: TransfersRepo) {
         note: input.note ?? null,
       };
       const hash = createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
-      const result = await repo.create(ownerId, key, hash, normalized, dto);
+      const result = await repo.create(ledgerId, actorId, key, hash, normalized, dto);
       return { code: 201 as const, body: transferSchema.parse(result.body) };
     },
-    remove(ownerId: string, id: string) {
-      return repo.remove(ownerId, id);
+    remove(ledgerId: string, actorId: string, id: string) {
+      return repo.remove(ledgerId, actorId, id);
     },
   };
 }

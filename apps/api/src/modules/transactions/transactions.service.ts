@@ -12,8 +12,11 @@ import type { TransactionRow, TransactionsRepo } from './transactions.repo.js';
 
 function dto(row: TransactionRow): Transaction {
   const { wallet, category } = row;
+  if (!wallet || !category)
+    throw new AppError('NOT_FOUND', 404, 'Không tìm thấy ví hoặc danh mục.');
   return {
     id: row.id,
+    createdById: row.createdById ?? row.ownerId,
     walletId: row.walletId,
     categoryId: row.categoryId,
     type: row.type,
@@ -52,9 +55,9 @@ function decode(value: string) {
 }
 export function createTransactionsService(repo: TransactionsRepo) {
   return {
-    async list(ownerId: string, query: TransactionQuery) {
+    async list(ledgerId: string, query: TransactionQuery) {
       const rows = await repo.list(
-        ownerId,
+        ledgerId,
         query,
         query.cursor === undefined ? undefined : decode(query.cursor),
       );
@@ -70,7 +73,7 @@ export function createTransactionsService(repo: TransactionsRepo) {
             : null,
       };
     },
-    async create(ownerId: string, key: string, input: CreateTransactionInput) {
+    async create(ledgerId: string, actorId: string, key: string, input: CreateTransactionInput) {
       const normalized = {
         walletId: input.walletId,
         categoryId: input.categoryId,
@@ -80,14 +83,14 @@ export function createTransactionsService(repo: TransactionsRepo) {
         note: input.note ?? null,
       };
       const hash = createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
-      const result = await repo.create(ownerId, key, hash, normalized, dto);
+      const result = await repo.create(ledgerId, actorId, key, hash, normalized, dto);
       return { code: 201 as const, body: transactionSchema.parse(result.body) };
     },
-    async update(ownerId: string, id: string, input: UpdateTransactionInput) {
-      return dto(await repo.update(ownerId, id, input));
+    async update(ledgerId: string, id: string, input: UpdateTransactionInput) {
+      return dto(await repo.update(ledgerId, id, input));
     },
-    remove(ownerId: string, id: string) {
-      return repo.remove(ownerId, id);
+    remove(ledgerId: string, actorId: string, id: string) {
+      return repo.remove(ledgerId, actorId, id);
     },
   };
 }

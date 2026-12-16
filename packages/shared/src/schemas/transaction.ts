@@ -35,6 +35,7 @@ export const transactionQuerySchema = z
     to: dateOnlySchema.optional(),
     walletId: idSchema.optional(),
     categoryId: idSchema.optional(),
+    createdById: idSchema.optional(),
     type: txTypeSchema.optional(),
     cursor: cursorSchema.optional(),
     limit: pageLimitSchema,
@@ -43,6 +44,7 @@ export const transactionQuerySchema = z
 export const transactionSchema = z.strictObject({
   ...fields,
   id: idSchema,
+  createdById: idSchema.optional(),
   note: z.string().max(500).nullable(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,

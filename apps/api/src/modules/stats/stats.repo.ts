@@ -1,16 +1,15 @@
 import { dateOnlyToUtc, type CalendarResponse } from '@expense-tracker/shared';
 import { Prisma, type Category } from '../../generated/prisma/client.js';
-import type { Database } from '../../plugins/prisma.js';
 import { walletBalances } from '../wallets/wallets.repo.js';
 
-type Reader = Pick<Database, '$queryRaw'>;
+type Reader = Pick<Prisma.TransactionClient, '$queryRaw'>;
 export interface MonthRange {
   from: string;
   to: string;
 }
 export type CategoryTotal = Category & { amount: string };
 
-function calendar(db: Reader, ownerId: string, range: MonthRange) {
+function calendar(db: Reader, ledgerId: string, range: MonthRange) {
   return db
     .$queryRaw<CalendarResponse[]>(
       Prisma.sql`
@@ -18,7 +17,7 @@ function calendar(db: Reader, ownerId: string, range: MonthRange) {
       SELECT "occurredOn", COALESCE(SUM(amount::numeric) FILTER (WHERE type='EXPENSE'),0) AS expense,
         COALESCE(SUM(amount::numeric) FILTER (WHERE type='INCOME'),0) AS income
       FROM "Transaction"
-      WHERE "ownerId"=${ownerId} AND "deletedAt" IS NULL
+      WHERE "ledgerId"=${ledgerId} AND "deletedAt" IS NULL
         AND "occurredOn">=${dateOnlyToUtc(range.from)} AND "occurredOn"<=${dateOnlyToUtc(range.to)}
       GROUP BY "occurredOn"
     )
@@ -31,34 +30,29 @@ function calendar(db: Reader, ownerId: string, range: MonthRange) {
     )
     .then((rows) => rows[0]!);
 }
-export function createStatsRepo(db: Database) {
+export function createStatsRepo(db: Prisma.TransactionClient) {
   return {
-    calendar(ownerId: string, range: MonthRange) {
-      return calendar(db, ownerId, range);
+    calendar(ledgerId: string, range: MonthRange) {
+      return calendar(db, ledgerId, range);
     },
-    overview(ownerId: string, range: MonthRange, previous?: MonthRange) {
-      return db.$transaction(
-        async (tx) => {
-          const current = await calendar(tx, ownerId, range);
-          const previousTotals = previous
-            ? (await calendar(tx, ownerId, previous)).totals
-            : { expense: '0', income: '0' };
-          const topCategories = await tx.$queryRaw<CategoryTotal[]>(Prisma.sql`
+    async overview(ledgerId: string, range: MonthRange, previous?: MonthRange) {
+      const current = await calendar(db, ledgerId, range);
+      const previousTotals = previous
+        ? (await calendar(db, ledgerId, previous)).totals
+        : { expense: '0', income: '0' };
+      const topCategories = await db.$queryRaw<CategoryTotal[]>(Prisma.sql`
           SELECT c.*, SUM(t.amount::numeric)::text AS amount
-          FROM "Transaction" t JOIN "Category" c ON c."ownerId"=t."ownerId" AND c.id=t."categoryId"
-          WHERE t."ownerId"=${ownerId} AND t."deletedAt" IS NULL AND t.type='EXPENSE'
+          FROM "Transaction" t JOIN "Category" c ON c."ledgerId"=t."ledgerId" AND c.id=t."categoryId"
+          WHERE t."ledgerId"=${ledgerId} AND t."deletedAt" IS NULL AND t.type='EXPENSE'
             AND t."occurredOn">=${dateOnlyToUtc(range.from)} AND t."occurredOn"<=${dateOnlyToUtc(range.to)}
           GROUP BY c.id ORDER BY SUM(t.amount::numeric) DESC,c.id ASC LIMIT 5
         `);
-          return {
-            totals: current.totals,
-            previousTotals,
-            topCategories,
-            wallets: await walletBalances(tx, ownerId),
-          };
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-      );
+      return {
+        totals: current.totals,
+        previousTotals,
+        topCategories,
+        wallets: await walletBalances(db, ledgerId),
+      };
     },
   };
 }

@@ -44,20 +44,20 @@ async function write(action: () => Promise<CategoryRow>) {
 }
 export function createCategoriesService(repo: CategoriesRepo) {
   return {
-    async list(ownerId: string, type?: Category['type']) {
-      return { categories: (await repo.list(ownerId, type)).map(dto) };
+    async list(ledgerId: string, type?: Category['type']) {
+      return { categories: (await repo.list(ledgerId, type)).map(dto) };
     },
-    create(ownerId: string, input: CreateCategoryInput) {
-      return write(() => repo.create(ownerId, input));
+    create(ledgerId: string, actorId: string, input: CreateCategoryInput) {
+      return write(() => repo.create(ledgerId, actorId, input));
     },
-    update(ownerId: string, id: string, input: UpdateCategoryInput) {
-      return write(() => repo.update(ownerId, id, input));
+    update(ledgerId: string, id: string, input: UpdateCategoryInput) {
+      return write(() => repo.update(ledgerId, id, input));
     },
-    archive(ownerId: string, id: string) {
-      return repo.archive(ownerId, id);
+    archive(ledgerId: string, id: string) {
+      return repo.archive(ledgerId, id);
     },
-    order(ownerId: string, items: CategoryOrderInput) {
-      return repo.order(ownerId, items);
+    order(ledgerId: string, items: CategoryOrderInput) {
+      return repo.order(ledgerId, items);
     },
   };
 }

@@ -74,7 +74,7 @@ model IdempotencyRecord {
   ledgerId String?
   ledger   Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
 
-  @@unique([ownerId, operation, key])
+  @@unique([ledgerId, ownerId, operation, key])
   @@index([ledgerId])
 }
 
@@ -113,6 +113,7 @@ model Wallet {
 
   @@unique([ownerId, name])
   @@unique([ownerId, id])
+  @@unique([ledgerId, id])
   @@index([ledgerId])
 }
 
@@ -133,6 +134,7 @@ model Category {
 
   @@unique([ownerId, type, name])
   @@unique([ownerId, id, type])
+  @@unique([ledgerId, id, type])
   @@index([ledgerId])
 }
 
@@ -149,8 +151,8 @@ model Transaction {
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
   owner      User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  wallet     Wallet    @relation(fields: [ownerId, walletId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
-  category   Category  @relation(fields: [ownerId, categoryId, type], references: [ownerId, id, type], onDelete: Restrict, onUpdate: Restrict)
+  wallet     Wallet?   @relation(fields: [ledgerId, walletId], references: [ledgerId, id], onDelete: Restrict, onUpdate: NoAction)
+  category   Category? @relation(fields: [ledgerId, categoryId, type], references: [ledgerId, id, type], onDelete: Restrict, onUpdate: NoAction)
 
   ledgerId    String?
   ledger      Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
@@ -173,8 +175,8 @@ model Transfer {
   createdAt    DateTime  @default(now())
   deletedAt    DateTime?
   owner        User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  fromWallet   Wallet    @relation("TransfersFrom", fields: [ownerId, fromWalletId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
-  toWallet     Wallet    @relation("TransfersTo", fields: [ownerId, toWalletId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  fromWallet   Wallet?   @relation("TransfersFrom", fields: [ledgerId, fromWalletId], references: [ledgerId, id], onDelete: Restrict, onUpdate: NoAction)
+  toWallet     Wallet?   @relation("TransfersTo", fields: [ledgerId, toWalletId], references: [ledgerId, id], onDelete: Restrict, onUpdate: NoAction)
 
   ledgerId    String?
   ledger      Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)

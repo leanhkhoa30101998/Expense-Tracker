@@ -10,13 +10,13 @@ function previousMonth(month: string) {
 }
 export function createStatsService(repo: StatsRepo) {
   return {
-    calendar(ownerId: string, month: string) {
-      return repo.calendar(ownerId, monthBounds(month));
+    calendar(ledgerId: string, month: string) {
+      return repo.calendar(ledgerId, monthBounds(month));
     },
-    async overview(ownerId: string, month: string): Promise<OverviewResponse> {
+    async overview(ledgerId: string, month: string): Promise<OverviewResponse> {
       const previous = previousMonth(month);
       const result = await repo.overview(
-        ownerId,
+        ledgerId,
         monthBounds(month),
         previous === undefined ? undefined : monthBounds(previous),
       );

@@ -3,11 +3,29 @@ import { googleSignIn } from './google-sign-in';
 import { todayInTimezone } from './today';
 import { PlatformError, type Platform } from './types';
 
+const themeKey = 'expense-tracker.theme';
+
 export const webPlatform: Platform = {
   isNative: false,
   today: todayInTimezone,
   fetch: (input, init) => globalThis.fetch(input, init),
   createIdempotencyKey: () => crypto.randomUUID(),
+  themePreference: {
+    get() {
+      try {
+        return globalThis.localStorage.getItem(themeKey) === 'dark' ? 'dark' : 'light';
+      } catch {
+        return 'light';
+      }
+    },
+    set(value) {
+      try {
+        globalThis.localStorage.setItem(themeKey, value);
+      } catch {
+        // The current page can still switch themes when storage is unavailable.
+      }
+    },
+  },
   authStorage: {
     getRefreshToken: () => Promise.resolve(null),
     setRefreshToken: () =>

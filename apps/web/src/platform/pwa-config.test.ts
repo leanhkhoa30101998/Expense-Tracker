@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { pwaOptions } from '../../pwa-config';
 it('caches only public shell build assets and allows UI deep links with query strings, never API/auth', () => {
+  expect(pwaOptions.manifest).toMatchObject({ name: 'Sắm Ô Tô', short_name: 'Sắm Ô Tô' });
   const config = pwaOptions.workbox!;
   expect(config.runtimeCaching).toEqual([]);
   expect(config.skipWaiting).toBe(false);

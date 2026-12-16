@@ -1,3 +1,4 @@
+import { BrandMark } from '@/components/BrandMark';
 import { Link, Outlet } from '@tanstack/react-router';
 import { ThemeToggle } from './ThemeProvider';
 import { vi } from '@/lib/i18n/vi';
@@ -12,7 +13,7 @@ export function Foundation() {
         <header className="site-header">
           <Link to="/" className="brand">
             <span className="brand-symbol" aria-hidden="true">
-              s.
+              <BrandMark />
             </span>
             <span>
               {vi.appName}

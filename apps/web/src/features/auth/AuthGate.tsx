@@ -1,3 +1,4 @@
+import { BrandMark } from '@/components/BrandMark';
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { Navigate, useRouterState } from '@tanstack/react-router';
 import { AsyncState } from '@/components/AsyncState';
@@ -12,7 +13,7 @@ export function SessionLoading({ name }: { name?: string }) {
   return (
     <main className="session-screen">
       <div className="session-brand" aria-hidden="true">
-        s.
+        <BrandMark />
       </div>
       <AsyncState
         kind="loading"

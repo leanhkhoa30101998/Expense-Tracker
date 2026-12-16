@@ -14,6 +14,10 @@ export interface Platform {
   fetch: (input: string, init?: RequestInit) => Promise<Response>;
   createIdempotencyKey: () => string;
   today: (timezone?: string) => string;
+  themePreference: {
+    get(): 'light' | 'dark';
+    set(value: 'light' | 'dark'): void;
+  };
   authStorage: {
     getRefreshToken(): Promise<string | null>;
     setRefreshToken(token: string): Promise<void>;

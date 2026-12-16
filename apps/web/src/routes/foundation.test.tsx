@@ -8,6 +8,7 @@ import { vi } from '@/lib/i18n/vi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { authSession } from '@/lib/auth-session';
+import { platform } from '@/platform';
 
 // JSDOM has no scrolling implementation; navigation is exercised through RouterProvider.
 beforeEach(() => {
@@ -66,21 +67,23 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  platform.themePreference.set('light');
   vitest.restoreAllMocks();
   vitest.unstubAllGlobals();
 });
 describe('frontend foundation', () => {
-  it('renders the welcome screen, switches both themes and navigates with a standard URL', async () => {
+  it('restores the selected theme on remount and navigates with a standard URL', async () => {
     const router = createRouter({
       routeTree,
       history: createMemoryHistory({ initialEntries: ['/login'] }),
     });
     await router.load();
-    render(
+    const welcome = (
       <QueryClientProvider client={new QueryClient()}>
         <RouterProvider router={router} />
-      </QueryClientProvider>,
+      </QueryClientProvider>
     );
+    const mounted = render(welcome);
     expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty(
       'textContent',
       vi.heading + vi.headingAccent,
@@ -93,7 +96,11 @@ describe('frontend foundation', () => {
         .closest('.app-theme')
         ?.classList.contains('dark'),
     ).toBe(true);
-    await user.click(screen.getByRole('button', { name: vi.lightTheme }));
+    mounted.unmount();
+    render(welcome);
+    const lightToggle = await screen.findByRole('button', { name: vi.lightTheme });
+    expect(lightToggle.closest('.app-theme')?.classList.contains('dark')).toBe(true);
+    await user.click(lightToggle);
     expect(
       screen
         .getByRole('button', { name: vi.darkTheme })

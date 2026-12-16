@@ -185,6 +185,30 @@ test('create form choices, exact money, retry key and late completion at each vi
   await page.getByLabel(vi.amount, { exact: true }).pressSequentially('9007199254740993');
   await expect(page.getByLabel(vi.amount, { exact: true })).toHaveValue('9.007.199.254.740.993');
   await page.getByRole('button', { name: 'Ăn uống', exact: true }).click();
+  if (info.project.name === 'phone') {
+    const body = dialog.locator('.sheet-body');
+    expect(await body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+      true,
+    );
+    const bounds = (await body.boundingBox())!;
+    const cdp = await context.newCDPSession(page);
+    for (let swipe = 0; swipe < 8; swipe++) {
+      const x = Math.round(bounds.x + bounds.width / 2);
+      const y = Math.round(bounds.y + bounds.height * 0.8);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let step = 1; step <= 12; step++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: y - Math.round((bounds.height * 0.6 * step) / 12) }],
+        });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    await page.screenshot({ path: info.outputPath('touch-scrolled-note.png'), fullPage: false });
+    await cdp.detach();
+    expect(await body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect(page.getByLabel(vi.note, { exact: true })).toBeInViewport();
+  }
   await page.getByLabel(vi.note, { exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByLabel(vi.note, { exact: true })).toBeInViewport();
   await page.getByLabel(vi.note, { exact: true }).fill('Bữa tối ngon');

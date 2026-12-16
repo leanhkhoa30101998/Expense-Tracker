@@ -667,3 +667,20 @@
   flex-shrink: 0;
   font-size: 12px;
 }
+
+/* Keep touch scrolling inside a bounded drawer body rather than the drag surface. */
+.responsive-sheet[data-slot='drawer-content'] {
+  touch-action: pan-y;
+  overflow: hidden;
+}
+.responsive-sheet[data-slot='drawer-content'] > [data-slot='drawer-header'] {
+  flex-shrink: 0;
+}
+.responsive-sheet[data-slot='drawer-content'] > .sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}

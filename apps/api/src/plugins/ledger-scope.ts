@@ -52,6 +52,17 @@ export function scopedService<Service>({ db, build }: ScopedService<Service>) {
             FOR SHARE
           `;
           if (!active) throw scopeChanged();
+          if (
+            expectedLedger === undefined &&
+            request.method !== 'GET' &&
+            request.method !== 'HEAD'
+          ) {
+            const ledger = await tx.ledger.findUniqueOrThrow({
+              where: { id: membership.ledgerId },
+              select: { requiresWriteScope: true },
+            });
+            if (ledger.requiresWriteScope) throw scopeChanged();
+          }
           return action(build(tx), membership.ledgerId, actorId);
         },
         isolationLevel ? { isolationLevel } : undefined,

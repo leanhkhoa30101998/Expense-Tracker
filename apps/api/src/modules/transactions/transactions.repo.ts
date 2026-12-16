@@ -102,6 +102,13 @@ export function createTransactionsRepo(db: Prisma.TransactionClient) {
         where: { ledgerId, ownerId: actorId, operation, key },
       });
       if (saved) {
+        if (saved.replayBlockedAt) {
+          throw new AppError(
+            'IDEMPOTENCY_SCOPE_CHANGED',
+            409,
+            'Không thể gửi lại thao tác đã ghi trước khi đổi sổ.',
+          );
+        }
         if (saved.requestHash !== hash)
           throw new AppError('IDEMPOTENCY_CONFLICT', 409, 'Khóa đã được dùng với nội dung khác.');
         const snapshot = saved.responseBody;

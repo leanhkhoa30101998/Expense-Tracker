@@ -8,3 +8,4 @@ export * from './schemas/transaction.js';
 export * from './schemas/transfer.js';
 export * from './schemas/stats.js';
 export * from './schemas/report.js';
+export * from './schemas/ledger.js';

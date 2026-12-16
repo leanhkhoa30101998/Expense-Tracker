@@ -20,6 +20,9 @@ import { createAuthService } from './modules/auth/auth.service.js';
 import { createCategoriesRepo } from './modules/categories/categories.repo.js';
 import { categoriesRoutes } from './modules/categories/categories.routes.js';
 import { createCategoriesService } from './modules/categories/categories.service.js';
+import { createLedgerRepo } from './modules/ledger/ledger.repo.js';
+import { ledgerRoutes } from './modules/ledger/ledger.routes.js';
+import { createLedgerService } from './modules/ledger/ledger.service.js';
 import { createMeRepo } from './modules/me/me.repo.js';
 import { meRoutes } from './modules/me/me.routes.js';
 import { createMeService } from './modules/me/me.service.js';
@@ -136,6 +139,11 @@ export function buildApp(options: AppOptions = {}) {
     () => ({ status: 'ok' as const }),
   );
   typedApp.register(authRoutes, { prefix: '/api/v1/auth', config, hooks, service: authService });
+  typedApp.register(ledgerRoutes, {
+    prefix: '/api/v1',
+    hooks,
+    service: createLedgerService(createLedgerRepo(prisma)),
+  });
   typedApp.register(meRoutes, {
     prefix: '/api/v1/me',
     hooks,

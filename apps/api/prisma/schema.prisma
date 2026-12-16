@@ -38,6 +38,8 @@ model User {
 
 model Ledger {
   id                 String              @id @default(cuid())
+  requiresWriteScope Boolean             @default(false)
+  invitations        LedgerInvitation[]
   createdAt          DateTime            @default(now())
   memberships        Membership[]
   wallets            Wallet[]
@@ -48,28 +50,47 @@ model Ledger {
 }
 
 model Membership {
-  id       String    @id @default(cuid())
-  userId   String
-  ledgerId String
-  joinedAt DateTime  @default(now())
-  leftAt   DateTime?
-  user     User      @relation(fields: [userId], references: [id], onDelete: Restrict)
-  ledger   Ledger    @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+  id          String             @id @default(cuid())
+  invitations LedgerInvitation[]
+  userId      String
+  ledgerId    String
+  joinedAt    DateTime           @default(now())
+  leftAt      DateTime?
+  user        User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  ledger      Ledger             @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
 
   // A partial unique index on active userId is managed in SQL.
   @@index([ledgerId, leftAt])
 }
 
+model LedgerInvitation {
+  id                   String     @id @default(cuid())
+  ledgerId             String
+  issuerMembershipId   String
+  email                String
+  tokenHash            String     @unique
+  createdAt            DateTime   @default(now())
+  expiresAt            DateTime
+  revokedAt            DateTime?
+  acceptedAt           DateTime?
+  acceptedMembershipId String?
+  ledger               Ledger     @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+  issuer               Membership @relation(fields: [issuerMembershipId], references: [id], onDelete: Restrict)
+
+  @@index([issuerMembershipId, createdAt])
+}
+
 model IdempotencyRecord {
-  id           String   @id @default(cuid())
-  ownerId      String
-  operation    String
-  key          String   @db.VarChar(128)
-  requestHash  String
-  responseCode Int
-  responseBody Json
-  createdAt    DateTime @default(now())
-  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  id              String    @id @default(cuid())
+  replayBlockedAt DateTime?
+  ownerId         String
+  operation       String
+  key             String    @db.VarChar(128)
+  requestHash     String
+  responseCode    Int
+  responseBody    Json
+  createdAt       DateTime  @default(now())
+  owner           User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   ledgerId String?
   ledger   Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
@@ -94,6 +115,7 @@ model Session {
 
 model Wallet {
   id             String        @id @default(cuid())
+  copiedFromId   String?
   ownerId        String
   name           String
   currency       Currency      @default(VND)
@@ -111,7 +133,7 @@ model Wallet {
   ledgerId String?
   ledger   Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
 
-  @@unique([ownerId, name])
+  // Original wallet names are unique via a partial SQL index.
   @@unique([ownerId, id])
   @@unique([ledgerId, id])
   @@index([ledgerId])
@@ -119,6 +141,7 @@ model Wallet {
 
 model Category {
   id           String        @id @default(cuid())
+  copiedFromId String?
   ownerId      String
   type         TxType
   name         String
@@ -132,7 +155,7 @@ model Category {
   ledgerId String?
   ledger   Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
 
-  @@unique([ownerId, type, name])
+  // Original category names are unique via a partial SQL index.
   @@unique([ownerId, id, type])
   @@unique([ledgerId, id, type])
   @@index([ledgerId])

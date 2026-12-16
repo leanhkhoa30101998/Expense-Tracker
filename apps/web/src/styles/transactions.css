@@ -391,10 +391,23 @@
   .category-choice {
     padding-inline: 3px;
   }
-  .transaction-create-form .edit-field-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 10px;
+}
+
+/* Native iOS date controls can be wider than half a phone screen in some locales. */
+@media (max-width: 767px) {
+  .edit-field-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
+}
+
+.transaction-edit-form input[type='date'] {
+  max-width: 100%;
+  appearance: none;
+}
+.transaction-edit-form input[type='date']::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: left;
 }
 
 .dark .transaction-edit-form input[type='date'] {

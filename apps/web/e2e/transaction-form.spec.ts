@@ -141,6 +141,29 @@ test('create form choices, exact money, retry key and late completion at each vi
   const dialog = page.getByRole('dialog', { name: vi.addEntry });
   await expect(dialog).toBeVisible();
   await expect(page.getByLabel(vi.transactionDate)).toHaveValue('2026-12-08');
+  const originalViewport = page.viewportSize()!;
+  for (const width of originalViewport.width < 768 ? [390, 414, 430] : [originalViewport.width]) {
+    await page.setViewportSize({ ...originalViewport, width });
+    const dateBounds = await page.getByLabel(vi.transactionDate).boundingBox();
+    const walletBounds = await page.getByLabel(vi.walletTab, { exact: true }).boundingBox();
+    expect(dateBounds).not.toBeNull();
+    expect(walletBounds).not.toBeNull();
+    expect(
+      await page.getByLabel(vi.transactionDate).evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        return [element.parentElement!, element.closest('form')!].every((parent) => {
+          const container = parent.getBoundingClientRect();
+          return bounds.left >= container.left && bounds.right <= container.right;
+        });
+      }),
+    ).toBe(true);
+    if (width < 768) {
+      expect(dateBounds!.y + dateBounds!.height).toBeLessThanOrEqual(walletBounds!.y);
+    } else {
+      expect(dateBounds!.x + dateBounds!.width).toBeLessThanOrEqual(walletBounds!.x);
+    }
+  }
+  await page.setViewportSize(originalViewport);
   await expect(page.getByText(vi.loadingChoices)).toBeVisible();
   await page.screenshot({ path: info.outputPath('create-loading.png'), fullPage: true });
   options = 'error';
@@ -162,6 +185,8 @@ test('create form choices, exact money, retry key and late completion at each vi
   await page.getByLabel(vi.amount, { exact: true }).pressSequentially('9007199254740993');
   await expect(page.getByLabel(vi.amount, { exact: true })).toHaveValue('9.007.199.254.740.993');
   await page.getByRole('button', { name: 'Ăn uống', exact: true }).click();
+  await page.getByLabel(vi.note, { exact: true }).scrollIntoViewIfNeeded();
+  await expect(page.getByLabel(vi.note, { exact: true })).toBeInViewport();
   await page.getByLabel(vi.note, { exact: true }).fill('Bữa tối ngon');
   const sizes = await page.locator('.category-choice').evaluateAll((nodes) =>
     nodes.map((node) => ({

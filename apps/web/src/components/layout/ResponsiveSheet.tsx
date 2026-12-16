@@ -79,7 +79,9 @@ export function ResponsiveSheet({
             <X aria-hidden="true" />
           </Button>
         </DrawerClose>
-        <div className="sheet-body">{children}</div>
+        <div className="sheet-body" data-vaul-no-drag>
+          {children}
+        </div>
       </DrawerContent>
     </Drawer>
   );

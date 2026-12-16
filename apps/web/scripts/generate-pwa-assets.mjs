@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 // Reproducible vector/canvas assets; no remote images, fonts or image-generation service.
 const directory = fileURLToPath(new URL('../public/pwa/', import.meta.url));
 await mkdir(directory, { recursive: true });
-const logo = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#6951a3"/><stop offset="1" stop-color="#4b8869"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#g)"/><text x="512" y="660" text-anchor="middle" font-family="Arial,sans-serif" font-size="580" font-weight="700" fill="#fff">s.</text></svg>`;
+const logo = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512"><rect width="512" height="512" fill="#6951a3"/><g transform="translate(51 72) scale(.8)"><g fill="none" stroke="#91c9ad" stroke-width="20" stroke-linecap="round"><path d="M120 210a140 140 0 1 1 275 0"/><path d="M410 60l12-28m22 52 23-18"/></g><g fill="#91c9ad"><ellipse cx="256" cy="120" rx="52" ry="16"/><path d="M204 135q52 27 104 0v23q-52 28-104 0zm0 39q52 27 104 0v23q-52 28-104 0z"/></g><path fill="white" fill-rule="evenodd" d="M90 274l36-52q18-27 52-27h92q30 0 52 25l37 43 39 16q22 8 22 35v30h-38a48 48 0 0 0-94 0H179a48 48 0 0 0-94 0H64v-35q0-23 26-35zm61-40-27 38h89v-52h-32q-19 0-30 14zm79-14v52h89l-30-34q-14-18-32-18z"/><g fill="white"><circle cx="132" cy="350" r="33"/><circle cx="335" cy="350" r="33"/></g><g fill="#6951a3"><circle cx="132" cy="350" r="14"/><circle cx="335" cy="350" r="14"/></g></g></svg>`;
 await writeFile(`${directory}/icon.svg`, logo);
 const browser = await chromium.launch();
 const page = await browser.newPage();
@@ -40,7 +40,7 @@ async function render(name, width, height, splash = false) {
         context.fillStyle = '#332a45';
         context.font = `600 ${Math.round(Math.min(width, height) * 0.044)}px Arial,sans-serif`;
         context.textAlign = 'center';
-        context.fillText('Sổ Chi Tiêu', width / 2, height / 2 + size * 0.55);
+        context.fillText('Sắm Ô Tô', width / 2, height / 2 + size * 0.55);
       } else context.drawImage(image, 0, 0, width, height);
       return canvas.toDataURL('image/png').split(',')[1];
     },

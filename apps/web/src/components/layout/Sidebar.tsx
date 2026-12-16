@@ -1,3 +1,4 @@
+import { BrandMark } from '@/components/BrandMark';
 import { Link } from '@tanstack/react-router';
 import { Settings, UserRound } from 'lucide-react';
 import { navigation } from './navigation';
@@ -11,7 +12,7 @@ export function Sidebar() {
     <aside className="sidebar">
       <Link to="/" className="brand">
         <span className="brand-symbol" aria-hidden="true">
-          s.
+          <BrandMark />
         </span>
         <span>
           {vi.appName}

@@ -5,8 +5,8 @@ export const pwaOptions: Partial<VitePWAOptions> = {
   injectRegister: false,
   manifest: {
     id: '/',
-    name: 'Sổ Chi Tiêu',
-    short_name: 'Sổ Chi Tiêu',
+    name: 'Sắm Ô Tô',
+    short_name: 'Sắm Ô Tô',
     description: 'Ghi chép thu chi và quản lý ví cá nhân.',
     lang: 'vi',
     start_url: '/',

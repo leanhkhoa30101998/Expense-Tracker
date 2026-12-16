@@ -1,3 +1,4 @@
+import { BrandMark } from '@/components/BrandMark';
 import { ArrowRight, BookOpen, ChartNoAxesCombined, Wallet } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { vi } from '@/lib/i18n/vi';
@@ -34,7 +35,9 @@ export function Welcome({ children }: { children?: ReactNode }) {
           <div className="journal-shadow" />
           <div className="journal-cover">
             <div className="journal-binding" />
-            <span className="journal-monogram">s.</span>
+            <span className="journal-monogram">
+              <BrandMark />
+            </span>
             <div className="journal-title">{vi.journalTitle}</div>
             <div className="journal-rule" />
             <span className="journal-caption">{vi.journalCaption}</span>

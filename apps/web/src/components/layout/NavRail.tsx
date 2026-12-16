@@ -1,5 +1,6 @@
+import { BrandMark } from '@/components/BrandMark';
 import { Link } from '@tanstack/react-router';
-import { Settings, Sprout } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { navigation } from './navigation';
 import { vi } from '@/lib/i18n/vi';
 
@@ -7,7 +8,7 @@ export function NavRail() {
   return (
     <aside className="nav-rail">
       <Link to="/" className="rail-brand" aria-label={vi.appName}>
-        <Sprout aria-hidden="true" />
+        <BrandMark />
       </Link>
       <nav aria-label={vi.mainNavigation}>
         {navigation.map((item) => (

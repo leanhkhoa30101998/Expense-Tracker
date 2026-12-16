@@ -21,7 +21,7 @@ test('production manifest, static-only cache and cold offline deep routes', asyn
   const response = await page.request.get('/manifest.webmanifest');
   const manifest: unknown = await response.json();
   expect(manifest).toMatchObject({
-    name: 'Sổ Chi Tiêu',
+    name: 'Sắm Ô Tô',
     display: 'standalone',
     start_url: '/',
     scope: '/',

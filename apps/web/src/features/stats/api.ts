@@ -1,14 +1,15 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { calendarResponseSchema, overviewResponseSchema } from '@expense-tracker/shared';
-import { apiClient } from '@/lib/api-client';
+import { useFinancialScope } from '@/features/ledger/scope';
 import { useEffect, useState } from 'react';
 
 export function useCalendar(month: string) {
+  const scope = useFinancialScope();
   const query = useQuery({
-    queryKey: ['stats', 'calendar', { month }],
+    queryKey: scope.key(['stats', 'calendar', { month }]),
     queryFn: async ({ signal }) => ({
       month,
-      calendar: await apiClient.request(`/stats/calendar?month=${encodeURIComponent(month)}`, {
+      calendar: await scope.request(`/stats/calendar?month=${encodeURIComponent(month)}`, {
         signal,
         schema: calendarResponseSchema,
         notify: false,
@@ -23,11 +24,12 @@ export function useCalendar(month: string) {
   return { ...query, data: query.data ?? retained };
 }
 export function useOverview(month: string) {
+  const scope = useFinancialScope();
   const query = useQuery({
-    queryKey: ['stats', 'overview', { month }],
+    queryKey: scope.key(['stats', 'overview', { month }]),
     queryFn: async ({ signal }) => ({
       month,
-      overview: await apiClient.request(`/stats/overview?month=${encodeURIComponent(month)}`, {
+      overview: await scope.request(`/stats/overview?month=${encodeURIComponent(month)}`, {
         signal,
         schema: overviewResponseSchema,
         notify: false,

@@ -8,12 +8,14 @@ import {
   idParamsSchema,
 } from '@expense-tracker/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
-import { requireAuth, type AuthHooks } from '../../plugins/auth.js';
+import { type AuthHooks } from '../../plugins/auth.js';
+import { scopedService, type ScopedService } from '../../plugins/ledger-scope.js';
 import type { TransactionsService } from './transactions.service.js';
 export const transactionsRoutes: FastifyPluginCallbackZod<{
   hooks: AuthHooks;
-  service: TransactionsService;
-}> = (app, { hooks, service }, done) => {
+  scope: ScopedService<TransactionsService>;
+}> = (app, { hooks, scope }, done) => {
+  const run = scopedService(scope);
   app.addHook('onRequest', hooks.csrf);
   app.addHook('onRequest', hooks.authenticate);
   app.get(
@@ -24,7 +26,7 @@ export const transactionsRoutes: FastifyPluginCallbackZod<{
         response: { 200: transactionsResponseSchema },
       },
     },
-    (request) => service.list(requireAuth(request).userId, request.query),
+    (request) => run(request, (service, ledgerId) => service.list(ledgerId, request.query)),
   );
   app.post(
     '',
@@ -36,10 +38,8 @@ export const transactionsRoutes: FastifyPluginCallbackZod<{
       },
     },
     async (request, reply) => {
-      const result = await service.create(
-        requireAuth(request).userId,
-        request.headers['idempotency-key'],
-        request.body,
+      const result = await run(request, (service, ledgerId, actorId) =>
+        service.create(ledgerId, actorId, request.headers['idempotency-key'], request.body),
       );
       return reply.code(result.code).send(result.body);
     },
@@ -53,10 +53,15 @@ export const transactionsRoutes: FastifyPluginCallbackZod<{
         response: { 200: transactionSchema },
       },
     },
-    (request) => service.update(requireAuth(request).userId, request.params.id, request.body),
+    (request) =>
+      run(request, (service, ledgerId) =>
+        service.update(ledgerId, request.params.id, request.body),
+      ),
   );
   app.delete('/:id', { schema: { params: idParamsSchema } }, async (request, reply) => {
-    await service.remove(requireAuth(request).userId, request.params.id);
+    await run(request, (service, ledgerId, actorId) =>
+      service.remove(ledgerId, actorId, request.params.id),
+    );
     return reply.code(204).send();
   });
   done();

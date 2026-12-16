@@ -1,3 +1,4 @@
+import { mockSoloLedger } from './mock-ledger';
 import { expect, test } from '@playwright/test';
 import { vi } from '../src/lib/i18n/vi';
 
@@ -20,6 +21,7 @@ test('day list states, cursor retry, edit and delete restore focus', async ({
   let rows = [
     {
       id: 't1',
+      createdById: 'user',
       walletId: 'w1',
       categoryId: 'c1',
       type: 'EXPENSE',
@@ -39,6 +41,7 @@ test('day list states, cursor retry, edit and delete restore focus', async ({
   });
   let fail = true,
     cursorFail = true;
+  await mockSoloLedger(context);
   await context.route('**/api/v1/me', (route) =>
     route.fulfill({
       json: {

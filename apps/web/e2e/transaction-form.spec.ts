@@ -1,3 +1,4 @@
+import { mockSoloLedger } from './mock-ledger';
 import { expect, test } from '@playwright/test';
 import { vi } from '../src/lib/i18n/vi';
 import type { CreateTransactionInput, Transaction } from '@expense-tracker/shared';
@@ -38,6 +39,7 @@ test('create form choices, exact money, retry key and late completion at each vi
   const optionsReady = new Promise<void>((resolve) => {
     releaseOptions = resolve;
   });
+  await mockSoloLedger(context);
   await context.route('**/api/v1/me', (route) =>
     route.fulfill({
       json: {

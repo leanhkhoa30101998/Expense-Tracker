@@ -8,6 +8,7 @@ import { routeTree } from '@/router';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { authSession } from '@/lib/auth-session';
 import { vi } from '@/lib/i18n/vi';
+import { ledgerGeneration } from '@/features/ledger/context';
 import { SessionLoading } from './AuthGate';
 import { safeReturnTo } from './return-to';
 import { profileInitials } from './profile';
@@ -19,6 +20,12 @@ const user = {
   avatarUrl: null,
   timezone: 'Asia/Ho_Chi_Minh',
   createdAt: '2026-12-08T00:00:00Z',
+};
+const ledger = {
+  id: 'ledger-a',
+  viewerId: user.id,
+  requiresWriteScope: false,
+  members: [{ userId: user.id, name: user.name, joinedAt: user.createdAt }],
 };
 const clients: QueryClient[] = [];
 beforeEach(() => {
@@ -103,19 +110,21 @@ describe('authentication UI and guard', () => {
       .mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 0, 'Network'))
       .mockImplementation((path) =>
         Promise.resolve(
-          path.startsWith('/transactions')
-            ? { transactions: [], nextCursor: null }
-            : path.startsWith('/stats/overview')
-              ? {
-                  wallets: [],
-                  total: '0',
-                  totals: { expense: '0', income: '0' },
-                  previousTotals: { expense: '0', income: '0' },
-                  topCategories: [],
-                }
-              : path.startsWith('/stats/')
-                ? { days: [], totals: { expense: '0', income: '0' } }
-                : user,
+          path === '/ledger'
+            ? ledger
+            : path.startsWith('/transactions')
+              ? { transactions: [], nextCursor: null }
+              : path.startsWith('/stats/overview')
+                ? {
+                    wallets: [],
+                    total: '0',
+                    totals: { expense: '0', income: '0' },
+                    previousTotals: { expense: '0', income: '0' },
+                    topCategories: [],
+                  }
+                : path.startsWith('/stats/')
+                  ? { days: [], totals: { expense: '0', income: '0' } }
+                  : user,
         ),
       );
     const { router } = await mount('/');
@@ -132,7 +141,13 @@ describe('authentication UI and guard', () => {
     const request = vitest
       .spyOn(apiClient, 'request')
       .mockImplementation((path) =>
-        Promise.resolve(path === '/wallets' ? { wallets: [], total: '0' } : { user }),
+        Promise.resolve(
+          path === '/ledger'
+            ? ledger
+            : path === '/wallets'
+              ? { wallets: [], total: '0' }
+              : { user },
+        ),
       );
     const { router, client } = await mount('/login?returnTo=%2Fwallets');
     client.setQueryData(['wallets'], { privateOldOwner: true });
@@ -143,7 +158,15 @@ describe('authentication UI and guard', () => {
       expect.objectContaining({ body: { idToken: 'verified-test-id-token' } }),
     );
     expect(router.state.location.pathname).toBe('/wallets');
-    expect(client.getQueryData(['wallets'])).toEqual({ wallets: [], total: '0' });
+    expect(client.getQueryData(['wallets'])).toBeUndefined();
+    await waitFor(() =>
+      expect(
+        client.getQueryData([
+          'wallets',
+          { ledgerId: ledger.id, generation: ledgerGeneration(ledger) },
+        ]),
+      ).toEqual({ wallets: [], total: '0' }),
+    );
     expect(screen.getByText(user.name)).toBeTruthy();
   });
   it('shows login failure and rerenders a fresh SDK button on retry', async () => {
@@ -154,19 +177,21 @@ describe('authentication UI and guard', () => {
       .mockRejectedValueOnce(new ApiError('INVALID_GOOGLE_TOKEN', 401, 'Invalid'))
       .mockImplementation((path) =>
         Promise.resolve(
-          path.startsWith('/transactions')
-            ? { transactions: [], nextCursor: null }
-            : path.startsWith('/stats/overview')
-              ? {
-                  wallets: [],
-                  total: '0',
-                  totals: { expense: '0', income: '0' },
-                  previousTotals: { expense: '0', income: '0' },
-                  topCategories: [],
-                }
-              : path.startsWith('/stats/')
-                ? { days: [], totals: { expense: '0', income: '0' } }
-                : { user },
+          path === '/ledger'
+            ? ledger
+            : path.startsWith('/transactions')
+              ? { transactions: [], nextCursor: null }
+              : path.startsWith('/stats/overview')
+                ? {
+                    wallets: [],
+                    total: '0',
+                    totals: { expense: '0', income: '0' },
+                    previousTotals: { expense: '0', income: '0' },
+                    topCategories: [],
+                  }
+                : path.startsWith('/stats/')
+                  ? { days: [], totals: { expense: '0', income: '0' } }
+                  : { user },
         ),
       );
     const { router } = await mount('/login');
@@ -182,17 +207,19 @@ describe('authentication UI and guard', () => {
   it('clears pending/user caches and redirects immediately on an expired-session event', async () => {
     vitest.spyOn(apiClient, 'request').mockImplementation((path) =>
       Promise.resolve(
-        path.startsWith('/reports/by-category')
-          ? { categories: [], total: '0' }
-          : path.startsWith('/reports/monthly')
-            ? {
-                months: Array.from({ length: 12 }, (_, index) => ({
-                  month: index + 1,
-                  amount: '0',
-                })),
-                total: '0',
-              }
-            : user,
+        path === '/ledger'
+          ? ledger
+          : path.startsWith('/reports/by-category')
+            ? { categories: [], total: '0' }
+            : path.startsWith('/reports/monthly')
+              ? {
+                  months: Array.from({ length: 12 }, (_, index) => ({
+                    month: index + 1,
+                    amount: '0',
+                  })),
+                  total: '0',
+                }
+              : user,
       ),
     );
     const { client, router } = await mount('/reports');
@@ -225,7 +252,9 @@ describe('authentication UI and guard', () => {
         return fail
           ? Promise.reject(new ApiError('NETWORK_ERROR', 0, 'Network'))
           : Promise.resolve(undefined);
-      return Promise.resolve(user);
+      return Promise.resolve(
+        path === '/ledger' ? ledger : path === '/ledger/invitations' ? { invitations: [] } : user,
+      );
     });
     const { client, router } = await mount('/settings');
     await screen.findByRole('heading', { name: vi.settings, level: 1 });
@@ -249,7 +278,9 @@ describe('authentication UI and guard', () => {
     vitest
       .spyOn(apiClient, 'request')
       .mockImplementation((path) =>
-        Promise.resolve(path === '/wallets' ? { wallets: [], total: '0' } : user),
+        Promise.resolve(
+          path === '/ledger' ? ledger : path === '/wallets' ? { wallets: [], total: '0' } : user,
+        ),
       );
     await mount('/wallets');
     expect(await screen.findByText(vi.offlineSessionTitle)).toBeTruthy();

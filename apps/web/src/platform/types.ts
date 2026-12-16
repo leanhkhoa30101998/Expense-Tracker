@@ -21,6 +21,9 @@ export interface Platform {
   };
   authCoordinator: AuthCoordinator;
   googleSignIn(options: GoogleSignInOptions): Promise<string>;
+  invitationLink(token: string): string;
+  invitationToken(): string;
+  copyText(text: string): Promise<void>;
   saveFile(name: string, blob: Blob): Promise<void>;
   haptics: { tap(): Promise<void> };
 }

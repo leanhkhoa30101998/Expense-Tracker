@@ -20,6 +20,9 @@ import { createAuthService } from './modules/auth/auth.service.js';
 import { createCategoriesRepo } from './modules/categories/categories.repo.js';
 import { categoriesRoutes } from './modules/categories/categories.routes.js';
 import { createCategoriesService } from './modules/categories/categories.service.js';
+import { createLedgerRepo } from './modules/ledger/ledger.repo.js';
+import { ledgerRoutes } from './modules/ledger/ledger.routes.js';
+import { createLedgerService } from './modules/ledger/ledger.service.js';
 import { createMeRepo } from './modules/me/me.repo.js';
 import { meRoutes } from './modules/me/me.routes.js';
 import { createMeService } from './modules/me/me.service.js';
@@ -111,7 +114,7 @@ export function buildApp(options: AppOptions = {}) {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Client', 'Idempotency-Key'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Client', 'Idempotency-Key', 'X-Ledger-Id'],
     strictPreflight: true,
   });
 
@@ -136,6 +139,11 @@ export function buildApp(options: AppOptions = {}) {
     () => ({ status: 'ok' as const }),
   );
   typedApp.register(authRoutes, { prefix: '/api/v1/auth', config, hooks, service: authService });
+  typedApp.register(ledgerRoutes, {
+    prefix: '/api/v1',
+    hooks,
+    service: createLedgerService(createLedgerRepo(prisma)),
+  });
   typedApp.register(meRoutes, {
     prefix: '/api/v1/me',
     hooks,
@@ -145,32 +153,32 @@ export function buildApp(options: AppOptions = {}) {
   typedApp.register(walletsRoutes, {
     prefix: '/api/v1/wallets',
     hooks,
-    service: createWalletsService(createWalletsRepo(prisma)),
+    scope: { db: prisma, build: (tx) => createWalletsService(createWalletsRepo(tx)) },
   });
   typedApp.register(categoriesRoutes, {
     prefix: '/api/v1/categories',
     hooks,
-    service: createCategoriesService(createCategoriesRepo(prisma)),
+    scope: { db: prisma, build: (tx) => createCategoriesService(createCategoriesRepo(tx)) },
   });
   typedApp.register(transactionsRoutes, {
     prefix: '/api/v1/transactions',
     hooks,
-    service: createTransactionsService(createTransactionsRepo(prisma)),
+    scope: { db: prisma, build: (tx) => createTransactionsService(createTransactionsRepo(tx)) },
   });
   typedApp.register(transfersRoutes, {
     prefix: '/api/v1/transfers',
     hooks,
-    service: createTransfersService(createTransfersRepo(prisma)),
+    scope: { db: prisma, build: (tx) => createTransfersService(createTransfersRepo(tx)) },
   });
   typedApp.register(statsRoutes, {
     prefix: '/api/v1/stats',
     hooks,
-    service: createStatsService(createStatsRepo(prisma)),
+    scope: { db: prisma, build: (tx) => createStatsService(createStatsRepo(tx)) },
   });
   typedApp.register(reportsRoutes, {
     prefix: '/api/v1/reports',
     hooks,
-    service: createReportsService(createReportsRepo(prisma)),
+    scope: { db: prisma, build: (tx) => createReportsService(createReportsRepo(tx)) },
   });
   return typedApp;
 }

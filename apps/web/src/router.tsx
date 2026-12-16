@@ -2,6 +2,8 @@ import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanst
 import { Foundation } from '@/components/layout/Foundation';
 import { AppShell } from '@/components/layout/AppShell';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
+import { LedgerBoundary } from '@/features/ledger/LedgerBoundary';
+import { AcceptInvitation } from '@/routes/AcceptInvitation';
 import { Login } from '@/routes/Login';
 import { Categories } from '@/routes/Categories';
 import { Wallets } from '@/routes/Wallets';
@@ -33,7 +35,9 @@ const appRoute = createRoute({
   id: '_app',
   component: () => (
     <AuthGate>
-      <AppShell />
+      <LedgerBoundary>
+        <AppShell />
+      </LedgerBoundary>
     </AuthGate>
   ),
 });
@@ -49,6 +53,11 @@ const loginRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { returnTo?: string } =>
     search.returnTo === undefined ? {} : { returnTo: safeReturnTo(search.returnTo) },
   component: Login,
+});
+const acceptInvitationRoute = createRoute({
+  getParentRoute: () => publicRoute,
+  path: '/invitations/accept',
+  component: AcceptInvitation,
 });
 const walletsRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -72,7 +81,7 @@ const categoriesRoute = createRoute({
 });
 export const routeTree = rootRoute.addChildren([
   appRoute.addChildren([indexRoute, walletsRoute, reportsRoute, settingsRoute, categoriesRoute]),
-  publicRoute.addChildren([loginRoute]),
+  publicRoute.addChildren([loginRoute, acceptInvitationRoute]),
 ]);
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });
 declare module '@tanstack/react-router' {

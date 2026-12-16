@@ -17,7 +17,7 @@ It is not on PATH; run it as /Users/mav/.local/bin/postman.
 6. Tick `[x]` task trong `PROJECT.md`. Nếu phát sinh quyết định thiết kế, thêm một dòng vào mục **Nhật ký quyết định** cuối file này.
 7. Commit theo Conventional Commits và tóm tắt trong PR: đã làm gì, cách kiểm tra, điểm cần người review chú ý.
 
-Khi task mơ hồ hoặc mâu thuẫn với `PROJECT.md`: dừng, ghi câu hỏi vào `PROJECT.md` mục 11, rồi chuyển sang task khác không phụ thuộc. Không tự đoán quy tắc nghiệp vụ. Không làm tính năng của bản sau (sổ chung, đa tiền tệ, import CSV) trong v1.
+Khi task mơ hồ hoặc mâu thuẫn với `PROJECT.md`: dừng, ghi câu hỏi vào `PROJECT.md` mục 11, rồi chuyển sang task khác không phụ thuộc. Không tự đoán quy tắc nghiệp vụ. Theo yêu cầu ngày 16/12/2026, ưu tiên sổ chung (8.1) theo thứ tự mới tại `PROJECT.md` mục 10, sau đó hoàn tất tồn đọng và nghiệm thu tổng thể. Quy tắc ownerId bên dưới là contract v1 hiện có, được mở rộng trong task 8.1 sau khi cập nhật contract dự án; chỉ hỗ trợ VND, đa tiền tệ đã bị loại khỏi phạm vi; import CSV vẫn ngoài phạm vi.
 
 **Vòng lặp hai agent do chủ dự án yêu cầu:** agent triển khai chỉ làm một task mỗi lần;
 agent reviewer (`/root`) đọc diff và bằng chứng kiểm chứng, gửi feedback để agent triển khai sửa
@@ -74,8 +74,8 @@ pnpm --filter web test:e2e           # Playwright
 
 **Backend**
 - Mỗi module: `*.routes.ts` (khai báo route + schema), `*.service.ts` (nghiệp vụ), `*.repo.ts` (truy cập Prisma). Route không gọi Prisma trực tiếp.
-- Mọi truy vấn có `where: { ownerId }` lấy từ phiên, và chỉ đặt điều kiện này trong tầng repo (để v2 đổi sang `ledgerId` tại một chỗ). Không bao giờ nhận `ownerId` từ body/query.
-- Mỗi người dùng có ví/danh mục riêng. Khi tạo/sửa giao dịch hoặc chuyển tiền, repo kiểm tra cả các ID tham chiếu thuộc cùng `ownerId`, trạng thái ẩn và loại danh mục theo `PROJECT.md` mục 8.1. ID của người khác luôn trả 404, kể cả trong body hoặc danh sách sắp xếp.
+- Truy vấn tài chính lọc theo `ledgerId` lấy từ membership đang hoạt động của người dùng. Middleware giữ khoá sổ và kiểm tra lại membership trong transaction. `X-Ledger-Id` chỉ dùng để phát hiện sổ đã đổi. Không chấp nhận scope hoặc `ownerId` từ body/query.
+- Ví và danh mục thuộc một sổ. Khi tạo/sửa giao dịch hoặc chuyển tiền, repo kiểm tra các ID tham chiếu cùng sổ, trạng thái ẩn và loại danh mục theo `PROJECT.md` mục 8.1. ID ngoài sổ trả 404, kể cả trong body hoặc danh sách sắp xếp.
 - `DELETE` ví/danh mục chỉ gắn `archivedAt`, kể cả khi đã có giao dịch; loại khỏi danh sách đang hoạt động/bộ chọn. Không xoá dây chuyền lịch sử hoặc loại giao dịch cũ khỏi báo cáo chỉ vì ví/danh mục bị ẩn.
 - `POST /transactions` và `POST /transfers` dùng `Idempotency-Key`, lưu kết quả cùng transaction nghiệp vụ theo `PROJECT.md` mục 8.2; kiểm tra cả retry và hai request đồng thời.
 - Plugin auth chấp nhận access token từ cookie **hoặc** header `Authorization: Bearer`. Không viết logic chỉ chạy được với cookie.
@@ -127,6 +127,8 @@ pnpm --filter web test:e2e           # Playwright
 
 | Ngày | Task | Quyết định | Lý do |
 |---|---|---|---|
+| 2026-12-16 | Phạm vi | Bỏ đa tiền tệ và task 8.2 khỏi kế hoạch triển khai/nghiệm thu; chỉ hỗ trợ VND. Thứ tự: 8.1 → 5.5–5.6 → 6.1–6.2 → 7.1–7.4 → nghiệm thu tổng thể | Chủ dự án yêu cầu bỏ đa tiền tệ; thay thế phần tương ứng trong quyết định kế hoạch trước đó |
+| 2026-12-16 | Kế hoạch | Ưu tiên 8.1 sổ chung → 8.2 đa tiền tệ, rồi 5.5–5.6, 6.1–6.2, 7.1–7.4 và nghiệm thu tổng thể; giữ mã task, bổ sung checklist con và câu hỏi nghiệp vụ trong PROJECT.md | Chủ dự án yêu cầu chuyển v2 làm trước, sau đó nghiệm thu tất cả và ghi lại plan; chưa đánh dấu triển khai hay nghiệm thu hoàn tất |
 | 2026-12-08 | — | PostgreSQL + Prisma thay vì MongoDB | Dữ liệu quan hệ, cần tổng hợp theo ngày/tháng/danh mục |
 | 2026-12-08 | — | Không lưu cột số dư ví, tính bằng SQL | Tránh lệch số liệu; tối ưu sau nếu chậm |
 | 2026-12-08 | — | Khởi tạo UI bằng shadcn CLI, tham khảo `satnaing/shadcn-admin` | Ít code thừa, giữ layout responsive riêng |

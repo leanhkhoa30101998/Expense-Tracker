@@ -18,6 +18,13 @@ export const webPlatform: Platform = {
   },
   authCoordinator: createAuthCoordinator(),
   googleSignIn,
+  invitationLink(token) {
+    const url = new URL('/invitations/accept', globalThis.location.origin);
+    url.hash = token;
+    return url.toString();
+  },
+  invitationToken: () => globalThis.location.hash.slice(1),
+  copyText: (text) => navigator.clipboard.writeText(text),
   saveFile(name, blob) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

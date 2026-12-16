@@ -7,33 +7,44 @@ import {
 } from '@expense-tracker/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 
-import { requireAuth, type AuthHooks } from '../../plugins/auth.js';
+import { type AuthHooks } from '../../plugins/auth.js';
+import { scopedService, type ScopedService } from '../../plugins/ledger-scope.js';
 import type { WalletsService } from './wallets.service.js';
 
 export const walletsRoutes: FastifyPluginCallbackZod<{
   hooks: AuthHooks;
-  service: WalletsService;
-}> = (app, { hooks, service }, done) => {
+  scope: ScopedService<WalletsService>;
+}> = (app, { hooks, scope }, done) => {
+  const run = scopedService(scope);
   app.addHook('onRequest', hooks.csrf);
   app.addHook('onRequest', hooks.authenticate);
   app.get('', { schema: { response: { 200: walletsResponseSchema } } }, (request) =>
-    service.list(requireAuth(request).userId),
+    run(request, (service, ledgerId) => service.list(ledgerId)),
   );
   app.post(
     '',
     { schema: { body: createWalletSchema, response: { 201: walletSchema } } },
     async (request, reply) =>
-      reply.code(201).send(await service.create(requireAuth(request).userId, request.body)),
+      reply
+        .code(201)
+        .send(
+          await run(request, (service, ledgerId, actorId) =>
+            service.create(ledgerId, actorId, request.body),
+          ),
+        ),
   );
   app.patch(
     '/:id',
     {
       schema: { params: idParamsSchema, body: updateWalletSchema, response: { 200: walletSchema } },
     },
-    (request) => service.update(requireAuth(request).userId, request.params.id, request.body),
+    (request) =>
+      run(request, (service, ledgerId) =>
+        service.update(ledgerId, request.params.id, request.body),
+      ),
   );
   app.delete('/:id', { schema: { params: idParamsSchema } }, async (request, reply) => {
-    await service.archive(requireAuth(request).userId, request.params.id);
+    await run(request, (service, ledgerId) => service.archive(ledgerId, request.params.id));
     return reply.code(204).send();
   });
   done();

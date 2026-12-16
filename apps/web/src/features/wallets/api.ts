@@ -5,13 +5,14 @@ import {
   type CreateWalletInput,
   type UpdateWalletInput,
 } from '@expense-tracker/shared';
-import { apiClient } from '@/lib/api-client';
+import { useFinancialScope } from '@/features/ledger/scope';
 export function useWallets(enabled = true) {
+  const scope = useFinancialScope();
   return useQuery({
     enabled,
-    queryKey: ['wallets'],
+    queryKey: scope.key(['wallets']),
     queryFn: ({ signal }) =>
-      apiClient.request('/wallets', { signal, schema: walletsResponseSchema, notify: false }),
+      scope.request('/wallets', { signal, schema: walletsResponseSchema, notify: false }),
   });
 }
 function useInvalidateWallets() {
@@ -24,11 +25,12 @@ function useInvalidateWallets() {
     );
 }
 export function useSaveWallet() {
+  const scope = useFinancialScope();
   const invalidate = useInvalidateWallets();
   return useMutation({
     mutationKey: ['wallet-write'],
     mutationFn: ({ id, input }: { id?: string; input: CreateWalletInput | UpdateWalletInput }) =>
-      apiClient.request(id ? `/wallets/${encodeURIComponent(id)}` : '/wallets', {
+      scope.request(id ? `/wallets/${encodeURIComponent(id)}` : '/wallets', {
         method: id ? 'PATCH' : 'POST',
         body: input,
         schema: walletSchema,
@@ -38,11 +40,12 @@ export function useSaveWallet() {
   });
 }
 export function useHideWallet() {
+  const scope = useFinancialScope();
   const invalidate = useInvalidateWallets();
   return useMutation({
     mutationKey: ['wallet-write'],
     mutationFn: (id: string) =>
-      apiClient.request(`/wallets/${encodeURIComponent(id)}`, { method: 'DELETE', notify: false }),
+      scope.request(`/wallets/${encodeURIComponent(id)}`, { method: 'DELETE', notify: false }),
     onSuccess: invalidate,
   });
 }

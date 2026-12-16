@@ -1,3 +1,4 @@
+import { mockSoloLedger } from './mock-ledger';
 import { expect, test } from '@playwright/test';
 import type { CategoryReportResponse, MonthlyReportResponse } from '@expense-tracker/shared';
 import { vi } from '../src/lib/i18n/vi';
@@ -48,6 +49,7 @@ test('report filters, retained scope, exact huge money and responsive charts', a
   let annualSuccess = false;
   const categoryRequests: string[] = [];
   let monthlyRequests = 0;
+  await mockSoloLedger(context);
   await context.route('**/api/v1/me', (route) =>
     route.fulfill({
       json: {

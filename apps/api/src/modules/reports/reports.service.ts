@@ -14,8 +14,11 @@ function range(year: number, month?: number) {
 }
 export function createReportsService(repo: ReportsRepo) {
   return {
-    async byCategory(ownerId: string, query: CategoryReportQuery): Promise<CategoryReportResponse> {
-      const rows = await repo.byCategory(ownerId, query.type, range(query.year, query.month));
+    async byCategory(
+      ledgerId: string,
+      query: CategoryReportQuery,
+    ): Promise<CategoryReportResponse> {
+      const rows = await repo.byCategory(ledgerId, query.type, range(query.year, query.month));
       return {
         categories: rows.map((c) => ({
           amount: c.amount,
@@ -32,8 +35,8 @@ export function createReportsService(repo: ReportsRepo) {
         total: rows[0]?.total ?? '0',
       };
     },
-    monthly(ownerId: string, query: MonthlyReportQuery) {
-      return repo.monthly(ownerId, query.type, range(query.year));
+    monthly(ledgerId: string, query: MonthlyReportQuery) {
+      return repo.monthly(ledgerId, query.type, range(query.year));
     },
   };
 }

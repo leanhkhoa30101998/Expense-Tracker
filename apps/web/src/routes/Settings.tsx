@@ -3,6 +3,7 @@ import { Tags, ArrowRight, LogOut, UserRound } from 'lucide-react';
 import { useMe, useLogout } from '@/features/auth/api';
 import { profileInitials } from '@/features/auth/profile';
 import { ThemeToggle } from '@/components/layout/ThemeProvider';
+import { LedgerSettings } from '@/features/ledger/LedgerSettings';
 import { PwaSettings } from '@/components/PwaStatus';
 import { Button } from '@/components/ui/button';
 import { vi } from '@/lib/i18n/vi';
@@ -22,7 +23,6 @@ export function Settings() {
             <p>{user?.email}</p>
           </div>
         </div>
-        <p className="settings-note">{vi.privateNote}</p>
       </section>
       <Link to="/categories" className="settings-card settings-categories">
         <Tags aria-hidden="true" size={22} />
@@ -39,6 +39,7 @@ export function Settings() {
         </div>
         <ThemeToggle />
       </section>
+      <LedgerSettings />
       <PwaSettings />
       <section className="settings-card">
         <h2>{vi.session}</h2>

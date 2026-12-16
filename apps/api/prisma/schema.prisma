@@ -33,20 +33,70 @@ model User {
   transfers          Transfer[]
   sessions           Session[]
   idempotencyRecords IdempotencyRecord[]
+  memberships        Membership[]
+}
+
+model Ledger {
+  id                 String              @id @default(cuid())
+  requiresWriteScope Boolean             @default(false)
+  invitations        LedgerInvitation[]
+  createdAt          DateTime            @default(now())
+  memberships        Membership[]
+  wallets            Wallet[]
+  categories         Category[]
+  transactions       Transaction[]
+  transfers          Transfer[]
+  idempotencyRecords IdempotencyRecord[]
+}
+
+model Membership {
+  id          String             @id @default(cuid())
+  invitations LedgerInvitation[]
+  userId      String
+  ledgerId    String
+  joinedAt    DateTime           @default(now())
+  leftAt      DateTime?
+  user        User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  ledger      Ledger             @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+
+  // A partial unique index on active userId is managed in SQL.
+  @@index([ledgerId, leftAt])
+}
+
+model LedgerInvitation {
+  id                   String     @id @default(cuid())
+  ledgerId             String
+  issuerMembershipId   String
+  email                String
+  tokenHash            String     @unique
+  createdAt            DateTime   @default(now())
+  expiresAt            DateTime
+  revokedAt            DateTime?
+  acceptedAt           DateTime?
+  acceptedMembershipId String?
+  ledger               Ledger     @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+  issuer               Membership @relation(fields: [issuerMembershipId], references: [id], onDelete: Restrict)
+
+  @@index([issuerMembershipId, createdAt])
 }
 
 model IdempotencyRecord {
-  id           String   @id @default(cuid())
-  ownerId      String
-  operation    String
-  key          String   @db.VarChar(128)
-  requestHash  String
-  responseCode Int
-  responseBody Json
-  createdAt    DateTime @default(now())
-  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  id              String    @id @default(cuid())
+  replayBlockedAt DateTime?
+  ownerId         String
+  operation       String
+  key             String    @db.VarChar(128)
+  requestHash     String
+  responseCode    Int
+  responseBody    Json
+  createdAt       DateTime  @default(now())
+  owner           User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
-  @@unique([ownerId, operation, key])
+  ledgerId String?
+  ledger   Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+
+  @@unique([ledgerId, ownerId, operation, key])
+  @@index([ledgerId])
 }
 
 model Session {
@@ -65,6 +115,7 @@ model Session {
 
 model Wallet {
   id             String        @id @default(cuid())
+  copiedFromId   String?
   ownerId        String
   name           String
   currency       Currency      @default(VND)
@@ -79,12 +130,18 @@ model Wallet {
   transfersFrom  Transfer[]    @relation("TransfersFrom")
   transfersTo    Transfer[]    @relation("TransfersTo")
 
-  @@unique([ownerId, name])
+  ledgerId String?
+  ledger   Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+
+  // Original wallet names are unique via a partial SQL index.
   @@unique([ownerId, id])
+  @@unique([ledgerId, id])
+  @@index([ledgerId])
 }
 
 model Category {
   id           String        @id @default(cuid())
+  copiedFromId String?
   ownerId      String
   type         TxType
   name         String
@@ -95,8 +152,13 @@ model Category {
   owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   transactions Transaction[]
 
-  @@unique([ownerId, type, name])
+  ledgerId String?
+  ledger   Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+
+  // Original category names are unique via a partial SQL index.
   @@unique([ownerId, id, type])
+  @@unique([ledgerId, id, type])
+  @@index([ledgerId])
 }
 
 model Transaction {
@@ -112,9 +174,14 @@ model Transaction {
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
   owner      User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  wallet     Wallet    @relation(fields: [ownerId, walletId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
-  category   Category  @relation(fields: [ownerId, categoryId, type], references: [ownerId, id, type], onDelete: Restrict, onUpdate: Restrict)
+  wallet     Wallet?   @relation(fields: [ledgerId, walletId], references: [ledgerId, id], onDelete: Restrict, onUpdate: NoAction)
+  category   Category? @relation(fields: [ledgerId, categoryId, type], references: [ledgerId, id, type], onDelete: Restrict, onUpdate: NoAction)
 
+  ledgerId    String?
+  ledger      Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+  createdById String?
+
+  @@index([ledgerId, occurredOn])
   @@index([ownerId, occurredOn])
   @@index([ownerId, walletId])
   @@index([ownerId, categoryId, type])
@@ -131,9 +198,14 @@ model Transfer {
   createdAt    DateTime  @default(now())
   deletedAt    DateTime?
   owner        User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  fromWallet   Wallet    @relation("TransfersFrom", fields: [ownerId, fromWalletId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
-  toWallet     Wallet    @relation("TransfersTo", fields: [ownerId, toWalletId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  fromWallet   Wallet?   @relation("TransfersFrom", fields: [ledgerId, fromWalletId], references: [ledgerId, id], onDelete: Restrict, onUpdate: NoAction)
+  toWallet     Wallet?   @relation("TransfersTo", fields: [ledgerId, toWalletId], references: [ledgerId, id], onDelete: Restrict, onUpdate: NoAction)
 
+  ledgerId    String?
+  ledger      Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+  createdById String?
+
+  @@index([ledgerId, occurredOn])
   @@index([ownerId, occurredOn])
   @@index([ownerId, fromWalletId])
   @@index([ownerId, toWalletId])

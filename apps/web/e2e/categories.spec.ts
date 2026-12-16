@@ -1,3 +1,4 @@
+import { mockSoloLedger } from './mock-ledger';
 import { expect, test, type Locator } from '@playwright/test';
 import type { Category } from '@expense-tracker/shared';
 import { vi } from '../src/lib/i18n/vi';
@@ -52,6 +53,7 @@ test('category editor, safe hiding and persistent keyboard, mouse and touch orde
   let fail = true,
     orderFail = true,
     orderWrites = 0;
+  await mockSoloLedger(context);
   await context.route('**/api/v1/me', (route) =>
     route.fulfill({
       json: {

@@ -1,3 +1,4 @@
+import { mockSoloLedger } from './mock-ledger';
 import { expect, test } from '@playwright/test';
 import { vi } from '../src/lib/i18n/vi';
 
@@ -15,6 +16,7 @@ test('calendar states, retained month, exact totals and touch swipe at each view
     releaseJanuary = resolve;
   });
   let januarySuccess = false;
+  await mockSoloLedger(context, 'calendar-user');
   await context.route('**/api/v1/me', (route) =>
     route.fulfill({
       json: {

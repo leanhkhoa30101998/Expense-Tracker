@@ -38,7 +38,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   testDatabaseUrl({ TEST_DATABASE_URL: url });
   await database.$executeRaw`
-    TRUNCATE TABLE "IdempotencyRecord", "Session", "Transaction", "Transfer", "Category", "Wallet", "User"
+    TRUNCATE TABLE "IdempotencyRecord", "Session", "Transaction", "Transfer", "Category", "Wallet", "Membership", "Ledger", "User"
     RESTART IDENTITY CASCADE
   `;
   await database.user.createMany({
@@ -146,8 +146,8 @@ describe('initial PostgreSQL schema', () => {
       include: { wallet: true, category: true },
     });
     expect(wallet.initialBalance).toBe(-500n);
-    expect(history.wallet.archivedAt).toEqual(archivedAt);
-    expect(history.category.archivedAt).toEqual(archivedAt);
+    expect(history.wallet?.archivedAt).toEqual(archivedAt);
+    expect(history.category?.archivedAt).toEqual(archivedAt);
   });
 
   it('enforces idempotency uniqueness within owner and operation scopes', async () => {

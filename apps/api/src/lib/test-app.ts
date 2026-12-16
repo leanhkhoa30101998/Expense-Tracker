@@ -24,7 +24,7 @@ export async function resetDatabase(db: Database, url: string) {
   const [target] = await db.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`;
   if (!target?.name.endsWith('_test')) throw new Error('Refusing to truncate a non-test database');
   await db.$executeRaw`
-    TRUNCATE TABLE "IdempotencyRecord", "Session", "Transaction", "Transfer", "Category", "Wallet", "User"
+    TRUNCATE TABLE "IdempotencyRecord", "Session", "Transaction", "Transfer", "Category", "Wallet", "LedgerInvitation", "Membership", "Ledger", "User"
     RESTART IDENTITY CASCADE
   `;
 }

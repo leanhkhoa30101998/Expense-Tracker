@@ -10,10 +10,16 @@ import { Button } from '@/components/ui/button';
 import { useMe } from '@/features/auth/api';
 import { useCalendar } from '@/features/stats/api';
 import { useToday } from '@/platform/today';
-import { vi } from '@/lib/i18n/vi';
+import { useLedgerContext } from '@/features/ledger/context';
+import { ledgerVi, vi } from '@/lib/i18n/vi';
 
 export function Journal() {
   const { data: user } = useMe();
+  const activeLedger = useLedgerContext()?.ledger;
+  const [author, setAuthor] = useState('');
+  const authorFilter = activeLedger?.members.some((member) => member.userId === author)
+    ? author
+    : '';
   const today = useToday(user?.timezone);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selectedDate, setSelectedDate] = useState(today);
@@ -104,9 +110,28 @@ export function Journal() {
             <BookOpen aria-hidden="true" size={20} />
             <h2>{vi.dailyEntries}</h2>
           </div>
+          {activeLedger && activeLedger.members.length > 1 && (
+            <label className="flex flex-wrap items-center gap-2">
+              {ledgerVi.filter}
+              <select
+                className="min-h-11 min-w-0 max-w-full rounded-md border px-3"
+                value={authorFilter}
+                onChange={(event) => setAuthor(event.target.value)}
+              >
+                <option value="">{ledgerVi.all}</option>
+                {activeLedger.members.map((member) => (
+                  <option key={member.userId} value={member.userId}>
+                    {member.userId === activeLedger.viewerId ? ledgerVi.me : member.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <DayTransactions
+            key={authorFilter}
+            {...(authorFilter ? { createdById: authorFilter } : {})}
             date={selectedDate}
-            {...(calendar && displayedMonth === selectedDate.slice(0, 7)
+            {...(!authorFilter && calendar && displayedMonth === selectedDate.slice(0, 7)
               ? { totals: { expense: selected?.expense ?? '0', income: selected?.income ?? '0' } }
               : {})}
           />

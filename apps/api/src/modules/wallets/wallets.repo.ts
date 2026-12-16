@@ -24,7 +24,8 @@ export function walletBalances(db: Reader, ledgerId: string, id?: string, archiv
     active AS (
       SELECT w.*, (w."initialBalance"::numeric + COALESCE(t.amount, 0)) AS calculated
       FROM "Wallet" w LEFT JOIN totals t ON t.id = w.id
-      WHERE w."ledgerId" = ${ledgerId} AND w."archivedAt" ${archived ? Prisma.sql`IS NOT NULL` : Prisma.sql`IS NULL`}
+      WHERE w."ledgerId" = ${ledgerId} AND NOT w."historyOnly"
+        AND w."archivedAt" ${archived ? Prisma.sql`IS NOT NULL` : Prisma.sql`IS NULL`}
     )
     SELECT *, calculated::text AS balance, SUM(calculated) OVER ()::text AS total FROM active
     ${id === undefined ? Prisma.empty : Prisma.sql`WHERE id = ${id}`}
@@ -53,7 +54,7 @@ export function createWalletsRepo(db: Prisma.TransactionClient) {
     },
     async restore(ledgerId: string, id: string) {
       const result = await db.wallet.updateMany({
-        where: { ledgerId, id },
+        where: { ledgerId, id, historyOnly: false },
         data: { archivedAt: null },
       });
       if (!result.count) return null;

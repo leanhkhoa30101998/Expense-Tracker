@@ -116,6 +116,7 @@ model Session {
 model Wallet {
   id             String        @id @default(cuid())
   copiedFromId   String?
+  historyOnly    Boolean       @default(false)
   ownerId        String
   name           String
   currency       Currency      @default(VND)

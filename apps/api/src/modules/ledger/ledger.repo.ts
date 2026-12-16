@@ -106,11 +106,13 @@ export async function splitLedger(
     tx.wallet.findMany({
       where: {
         ledgerId: source,
-        OR: [{ ownerId: actorId, copiedFromId: null }, { id: { in: walletIds } }],
+        OR: [{ ownerId: actorId, historyOnly: false }, { id: { in: walletIds } }],
       },
       select: {
         id: true,
         copiedFromId: true,
+        ownerId: true,
+        historyOnly: true,
         name: true,
         currency: true,
         color: true,
@@ -138,19 +140,42 @@ export async function splitLedger(
     }),
   ]);
   const walletCopies = new Map<string, string>();
+  const sourceCopies = new Map<string, string>();
   const categoryCopies = new Map<string, string>();
-  for (const { id, copiedFromId, ...config } of wallets) {
+  const ownedWalletIds = wallets
+    .filter((wallet) => wallet.ownerId === actorId && !wallet.historyOnly)
+    .map(({ id }) => id);
+  const retainedReferences = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "walletId" AS id FROM "Transaction"
+      WHERE "ledgerId" = ${source} AND "createdById" IS DISTINCT FROM ${actorId}
+        AND "walletId" = ANY(${ownedWalletIds}::text[])
+    UNION
+    SELECT "fromWalletId" AS id FROM "Transfer"
+      WHERE "ledgerId" = ${source} AND "createdById" IS DISTINCT FROM ${actorId}
+        AND "fromWalletId" = ANY(${ownedWalletIds}::text[])
+    UNION
+    SELECT "toWalletId" AS id FROM "Transfer"
+      WHERE "ledgerId" = ${source} AND "createdById" IS DISTINCT FROM ${actorId}
+        AND "toWalletId" = ANY(${ownedWalletIds}::text[])
+  `;
+  const retainedWalletIds = new Set(retainedReferences.map(({ id }) => id));
+  for (const { id, copiedFromId, ownerId, historyOnly, archivedAt, ...config } of wallets) {
+    const moving = ownerId === actorId && !historyOnly;
+    if (moving) walletCopies.set(id, id);
+    if (moving && !retainedWalletIds.has(id)) continue;
     const copy = await tx.wallet.create({
       data: {
         ...config,
-        ownerId: actorId,
-        ledgerId: target,
+        ownerId: moving ? ownerId : actorId,
+        ledgerId: moving ? source : target,
+        archivedAt: archivedAt ?? now,
+        historyOnly: true,
         initialBalance: 0n,
         copiedFromId: copiedFromId ?? id,
       },
       select: { id: true },
     });
-    walletCopies.set(id, copy.id);
+    (moving ? sourceCopies : walletCopies).set(id, copy.id);
   }
   for (const { id, copiedFromId, ...config } of categories) {
     const copy = await tx.category.create({
@@ -162,6 +187,35 @@ export async function splitLedger(
   const walletMap = JSON.stringify(Object.fromEntries(walletCopies));
   const categoryMap = JSON.stringify(Object.fromEntries(categoryCopies));
   await deferFinancialReferences(tx);
+  if (sourceCopies.size) {
+    const retainedMap = JSON.stringify(Object.fromEntries(sourceCopies));
+    const ids = [...sourceCopies.keys()];
+    await tx.$executeRaw`
+      UPDATE "Transaction" SET "walletId" = ${retainedMap}::jsonb ->> "walletId"
+      WHERE "ledgerId" = ${source} AND "createdById" IS DISTINCT FROM ${actorId}
+        AND "walletId" = ANY(${ids}::text[])
+    `;
+    await tx.$executeRaw`
+      UPDATE "Transfer" SET
+        "fromWalletId" = COALESCE(${retainedMap}::jsonb ->> "fromWalletId", "fromWalletId"),
+        "toWalletId" = COALESCE(${retainedMap}::jsonb ->> "toWalletId", "toWalletId")
+      WHERE "ledgerId" = ${source} AND "createdById" IS DISTINCT FROM ${actorId}
+        AND ("fromWalletId" = ANY(${ids}::text[]) OR "toWalletId" = ANY(${ids}::text[]))
+    `;
+  }
+  if (ownedWalletIds.length) {
+    await tx.$executeRaw`
+      UPDATE "IdempotencyRecord" SET "replayBlockedAt" = ${now}
+      WHERE "ledgerId" = ${source} AND "ownerId" <> ${actorId}
+        AND ("responseBody" ->> 'walletId' = ANY(${ownedWalletIds}::text[])
+          OR "responseBody" ->> 'fromWalletId' = ANY(${ownedWalletIds}::text[])
+          OR "responseBody" ->> 'toWalletId' = ANY(${ownedWalletIds}::text[]))
+    `;
+    await tx.wallet.updateMany({
+      where: { ledgerId: source, id: { in: ownedWalletIds } },
+      data: { ledgerId: target },
+    });
+  }
   await tx.$executeRaw`
     UPDATE "Transaction" SET "ledgerId" = ${target},
       "walletId" = ${walletMap}::jsonb ->> "walletId",

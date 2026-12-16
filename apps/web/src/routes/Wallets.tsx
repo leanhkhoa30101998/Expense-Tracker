@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
-import { ArrowLeftRight, Plus, Pencil, EyeOff } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, Plus, Pencil, EyeOff } from 'lucide-react';
 import { formatVnd, type Wallet } from '@expense-tracker/shared';
 import { useArchivedWallets, useRestoreWallet, useWallets } from '@/features/wallets/api';
 import { CategoryIcon } from '@/components/category-icons';
@@ -175,21 +175,28 @@ export function Wallets() {
           )}
         </>
       )}
-      <section className="workspace-panel p-4" aria-labelledby="archived-wallets-title">
-        <h3 id="archived-wallets-title">Ví đã ẩn</h3>
-        <Button
-          variant="outline"
-          className="mt-2"
-          aria-expanded={showArchived}
-          onClick={() => {
-            setShowArchived((visible) => !visible);
-            restore.reset();
-          }}
-        >
-          {showArchived ? 'Thu gọn' : 'Xem ví đã ẩn'}
-        </Button>
+      <section className="wallet-card archived-wallets" aria-labelledby="archived-wallets-title">
+        <header className="archived-wallets-heading">
+          <div className="wallet-card-heading">
+            <span className="wallet-icon">
+              <EyeOff aria-hidden="true" size={19} />
+            </span>
+            <h3 id="archived-wallets-title">Ví đã ẩn</h3>
+          </div>
+          <Button
+            variant="ghost"
+            aria-expanded={showArchived}
+            onClick={() => {
+              setShowArchived((visible) => !visible);
+              restore.reset();
+            }}
+          >
+            {showArchived ? 'Thu gọn' : 'Xem ví đã ẩn'}
+            <ChevronDown aria-hidden="true" className={showArchived ? 'rotate-180' : undefined} />
+          </Button>
+        </header>
         {showArchived && (
-          <div className="mt-3 space-y-2">
+          <div className="archived-wallets-body">
             {archived.isPending ? (
               <AsyncState kind="loading" title="Đang tải ví đã ẩn" />
             ) : archived.isError ? (
@@ -199,7 +206,7 @@ export function Wallets() {
                 onRetry={() => void archived.refetch()}
               />
             ) : archived.data.wallets.length === 0 ? (
-              <p>Chưa có ví đã ẩn.</p>
+              <p className="text-sm text-muted-foreground">Chưa có ví đã ẩn.</p>
             ) : (
               <ul className="space-y-2">
                 {archived.data.wallets.map((wallet) => (

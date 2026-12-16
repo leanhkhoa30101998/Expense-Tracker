@@ -21,6 +21,7 @@ test('day list states, cursor retry, edit and delete restore focus', async ({
   let rows = [
     {
       id: 't1',
+      createdById: 'user',
       walletId: 'w1',
       categoryId: 'c1',
       type: 'EXPENSE',

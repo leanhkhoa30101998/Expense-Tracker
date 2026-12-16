@@ -1,0 +1,141 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test, type BrowserContext } from '@playwright/test';
+import { testApiUrl } from './auth-fixture';
+
+const webUrl = 'http://127.0.0.1:5173';
+const webHeaders = { Origin: webUrl, 'X-Client': 'web' };
+
+function todayInLedgerTimezone() {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts();
+  return ['year', 'month', 'day']
+    .map((type) => parts.find((part) => part.type === type)?.value)
+    .join('-');
+}
+
+async function getLedger(context: BrowserContext) {
+  const response = await context.request.get(`${testApiUrl}/ledger`);
+  expect(response.ok()).toBeTruthy();
+  return (await response.json()) as { id: string; members: { userId: string }[] };
+}
+
+async function seedAccount(context: BrowserContext, name: string) {
+  const email = `ledger-${randomUUID()}@example.test`;
+  const login = await context.request.post(`${testApiUrl}/auth/dev-login`, {
+    headers: webHeaders,
+    data: { email, name },
+  });
+  expect(login.ok()).toBeTruthy();
+  const { user } = (await login.json()) as { user: { id: string } };
+  const ledger = await getLedger(context);
+  const [walletResponse, categoryResponse] = await Promise.all([
+    context.request.get(`${testApiUrl}/wallets`),
+    context.request.get(`${testApiUrl}/categories?type=EXPENSE`),
+  ]);
+  expect(walletResponse.ok()).toBeTruthy();
+  expect(categoryResponse.ok()).toBeTruthy();
+  const { wallets } = (await walletResponse.json()) as { wallets: { id: string }[] };
+  const { categories } = (await categoryResponse.json()) as { categories: { id: string }[] };
+  const note = `Lịch sử của ${name}`;
+  const expense = await context.request.post(`${testApiUrl}/transactions`, {
+    headers: { ...webHeaders, 'X-Ledger-Id': ledger.id, 'Idempotency-Key': randomUUID() },
+    data: {
+      note,
+      walletId: wallets[0]!.id,
+      categoryId: categories[0]!.id,
+      type: 'EXPENSE',
+      occurredOn: todayInLedgerTimezone(),
+      amount: '45000',
+    },
+  });
+  expect(expense.status()).toBe(201);
+  return { name, email, note, id: user.id };
+}
+
+test('shares historical notes with four members, filters authors and handles departure', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(75_000);
+  await expect
+    .poll(
+      async () => {
+        try {
+          return (await page.request.get(`${testApiUrl}/health`)).ok();
+        } catch {
+          return false;
+        }
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+  const host = await seedAccount(page.context(), 'An');
+  const hostLedgerId = (await getLedger(page.context())).id;
+  const guestContexts: BrowserContext[] = [];
+  const guests = [];
+
+  try {
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { name: 'Thành viên trong sổ' })).toBeVisible();
+    for (const [index, name] of ['Bình', 'Chi', 'Dũng'].entries()) {
+      const context = await browser.newContext({ baseURL: webUrl, viewport: page.viewportSize() });
+      guestContexts.push(context);
+      const guest = await seedAccount(context, name);
+      const guestPage = await context.newPage();
+      guests.push({ ...guest, page: guestPage });
+
+      await page.getByRole('textbox', { name: 'Email người được mời' }).fill(guest.email);
+      const response = page.waitForResponse(
+        (result) =>
+          result.request().method() === 'POST' && result.url().endsWith('/ledger/invitations'),
+      );
+      await page.getByRole('button', { name: 'Tạo lời mời' }).click();
+      const invitation = await response;
+      expect(invitation.status()).toBe(201);
+      const { token } = (await invitation.json()) as { token: string };
+      const link = page.getByRole('textbox', { name: 'Liên kết lời mời' });
+      await expect(link).toHaveValue(`${webUrl}/invitations/accept#${token}`);
+
+      await guestPage.goto(await link.inputValue());
+      await guestPage.getByRole('button', { name: 'Chấp nhận lời mời' }).click();
+      await expect(guestPage.getByText(host.note, { exact: true })).toBeVisible();
+      await expect(guestPage.getByText(guest.note, { exact: true })).toBeVisible();
+      expect(new URL(guestPage.url()).hash).toBe('');
+      expect((await getLedger(context)).id).toBe(hostLedgerId);
+      expect((await getLedger(page.context())).members).toHaveLength(index + 2);
+    }
+
+    const selected = guests[1]!;
+    await page.goto('/');
+    await expect(page.getByText(selected.note, { exact: true })).toBeVisible();
+    await page.getByRole('combobox', { name: 'Người ghi' }).selectOption(selected.id);
+    await expect(page.getByText(selected.note, { exact: true })).toBeVisible();
+    await expect(page.getByText(host.note, { exact: true })).toHaveCount(0);
+
+    const editedNote = `${selected.note} do An chỉnh sửa`;
+    await page.getByRole('button', { name: new RegExp(selected.note) }).click();
+    const editor = page.getByRole('dialog');
+    await editor.getByRole('textbox', { name: 'Ghi chú' }).fill(editedNote);
+    await editor.getByRole('button', { name: 'Lưu thay đổi' }).click();
+    await expect(page.getByText(editedNote, { exact: true })).toBeVisible();
+
+    await selected.page.goto('/settings');
+    await selected.page.getByRole('button', { name: 'Rời sổ', exact: true }).click();
+    await selected.page.getByRole('button', { name: 'Xác nhận rời sổ' }).click();
+    await expect(selected.page.getByRole('button', { name: 'Rời sổ', exact: true })).toHaveCount(0);
+    await selected.page.goto('/');
+    await expect(selected.page.getByText(editedNote, { exact: true })).toBeVisible();
+    await expect(selected.page.getByText(host.note, { exact: true })).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByText(host.note, { exact: true })).toBeVisible();
+    await expect(page.getByText(editedNote, { exact: true })).toHaveCount(0);
+    expect((await getLedger(page.context())).members).toHaveLength(3);
+  } finally {
+    await Promise.all(guestContexts.map((context) => context.close()));
+  }
+});

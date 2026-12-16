@@ -19,7 +19,7 @@ Ba yêu cầu nền tảng xuyên suốt:
 |---|---|---|
 | Đăng nhập | **Chỉ Google** | Sign in with Apple khi phát hành iOS (mục 4.4) |
 | Người dùng | Mỗi người một sổ riêng | **v2:** nhiều người dùng chung một sổ |
-| Tiền tệ | **Chỉ VND**, không quy đổi tỷ giá | v2: đa tiền tệ |
+| Tiền tệ | **Chỉ VND**, không quy đổi tỷ giá | Không triển khai đa tiền tệ |
 | Import CSV (PayPay) | Không làm | Backlog |
 | Xoá dữ liệu | Xoá mềm: `DELETE` gắn `archivedAt` cho ví/danh mục hoặc `deletedAt` cho giao dịch/chuyển tiền; loại khỏi danh sách đang hoạt động | Khôi phục qua UI |
 | Cô lập dữ liệu | Mỗi `ownerId` có ví, danh mục, giao dịch và chuyển tiền riêng; server kiểm tra cả ID bản ghi lẫn ID được tham chiếu | v2: quyền theo sổ chung |
@@ -45,7 +45,6 @@ Ba yêu cầu nền tảng xuyên suốt:
 | F12 | App iOS/Android | Đóng gói Capacitor, đăng nhập Google native | v1.2 |
 | F13 | Khoá app | Sinh trắc học (thay "FaceID" của app mẫu) | v1.2 |
 | F14 | Sổ chung nhiều người | Mời thành viên, phân quyền | v2 |
-| F15 | Đa tiền tệ | Ví theo tiền tệ, chuyển ví khác tiền tệ | v2 |
 
 ## 4. Đa nền tảng và đóng gói app
 
@@ -164,16 +163,25 @@ expense-tracker/
       └─ styles/
 ```
 
+### 7.1 Cấu trúc và giao diện v2
+
+API thêm module ledger, membership và invitation cùng plugin kiểm tra phạm vi sổ. Web mở thẳng sổ hiện tại, thêm màn quản lý thành viên/lời mời và bộ lọc Ghi chép theo người ghi. Shared schema dùng chung giữa API và web. Chi tiết tại [thiết kế sổ nhiều thành viên](docs/SHARED-LEDGER-PLAN.md#contract-dự-kiến-cho-mục-79-của-projectmd).
+
 ## 8. Mô hình dữ liệu (Prisma)
 
 Tiền lưu `BigInt` (VND không có xu, 1 đơn vị = 1 đồng). Không dùng `Float`.
 
-Để sẵn đường cho v2 (sổ chung, đa tiền tệ) mà không làm phức tạp v1:
+Để sẵn đường cho v2 (sổ chung) mà không làm phức tạp v1:
 - Mọi truy vấn dữ liệu đi qua repo, luôn lọc theo `ownerId` lấy từ phiên. Ở v2 thay bằng `ledgerId` + kiểm tra quyền tại một chỗ (plugin `scope`).
-- Cột `currency` có trên `Wallet` nhưng v1 chỉ cho phép `VND` (validate ở zod).
+- Cột `currency` có trên `Wallet` nhưng chỉ cho phép `VND` (validate ở zod).
+
+### 8.0 Contract dữ liệu v2
+
+Ledger chứa dữ liệu tài chính. Membership giới hạn mỗi người có tối đa một sổ đang hoạt động, còn mỗi sổ có thể có nhiều thành viên. API tài chính dùng ledgerId và giữ createdById trên giao dịch/chuyển tiền. `ownerId` là dữ liệu tương thích để định danh nguồn và người thực hiện, không cấp quyền truy cập. Lời mời, gộp và rời sổ cập nhật membership cùng dữ liệu trong transaction. Khi rời, các khoản đi theo người ghi ban đầu. Đối chiếu backup/restore và dữ liệu VND tại 8.1.b.
 
 ### 8.1 Quy tắc xoá mềm và sở hữu dữ liệu
 
+- Với v2, phạm vi `ownerId` trong mô tả v1 bên dưới được thay bằng membership đang hoạt động và `ledgerId`. Thành viên sửa được khoản của người khác trong sổ. Xoá mềm giao dịch và huỷ chuyển tiền chỉ dành cho người ghi ban đầu.
 - `DELETE` ví/danh mục gắn `archivedAt`; mục đã ẩn không xuất hiện trong danh sách quản lý đang hoạt động hoặc bộ chọn của form. Cho phép ẩn cả khi đã có giao dịch; không trả 409 chỉ vì đã được sử dụng.
 - Không xoá dây chuyền giao dịch/chuyển tiền khi ẩn ví hoặc danh mục. Lịch sử và báo cáo vẫn giữ các giao dịch chưa bị xoá cùng thông tin ví/danh mục liên quan; việc ẩn danh mục không thay đổi tổng Thu/Chi.
 - Tạo giao dịch/chuyển tiền chỉ được tham chiếu ví/danh mục đang hoạt động của chính `ownerId` trong phiên. Khi sửa giao dịch cũ, được giữ nguyên tham chiếu đã ẩn để sửa tiền/ngày/ghi chú; thay tham chiếu phải chọn mục đang hoạt động. Loại danh mục phải khớp `Transaction.type`; không đổi loại danh mục đã có giao dịch sang Thu/Chi khác.
@@ -182,16 +190,17 @@ Tiền lưu `BigInt` (VND không có xu, 1 đơn vị = 1 đồng). Không dùng
 
 ### 8.2 Chống ghi trùng
 
+- V2 định danh kết quả theo `(ledgerId, actorId, operation, key)`. Khi rời sổ, giữ bản ghi chống trùng và chặn phát lại phản hồi chứa tham chiếu từ sổ cũ.
 - `POST /transactions` và `POST /transfers` bắt buộc header `Idempotency-Key` (chuỗi 1–128 ký tự). Client tạo một khóa cho mỗi lần người dùng chủ động tạo mới và giữ nguyên khóa khi retry cùng nội dung.
 - Lưu kết quả thành công trong `IdempotencyRecord`, duy nhất theo `(ownerId, operation, key)`. Cùng khóa và cùng payload đã chuẩn hoá trả lại HTTP status/body ban đầu; cùng khóa nhưng khác payload trả 409 `IDEMPOTENCY_CONFLICT`. Khóa của người khác hoặc endpoint khác không xung đột.
 - Sau xác thực và validation hình dạng request, kiểm tra kết quả đã lưu trước khi kiểm tra trạng thái hiện tại của ví/danh mục; retry một thao tác đã thành công không bị tạo lại hoặc bị từ chối chỉ vì tham chiếu vừa được ẩn.
 - Ghi nghiệp vụ và kết quả chống trùng trong cùng DB transaction. Hai request đồng thời cùng khóa chỉ được tạo một bản ghi nghiệp vụ; lỗi validation không lưu kết quả. V1 giữ record chống trùng, không tự dọn theo thời gian.
 
-### 8.3 Schema dự kiến
+### 8.3 Schema gốc v1
 
 ```prisma
 enum TxType   { EXPENSE INCOME }
-enum Currency { VND }            // v2 thêm JPY, USD...
+enum Currency { VND }            // chỉ hỗ trợ VND
 
 model User {
   id           String   @id @default(cuid())
@@ -283,7 +292,7 @@ model Transfer {
   ownerId      String
   fromWalletId String
   toWalletId   String
-  amount       BigInt    // v2: tách amountFrom / amountTo khi đa tiền tệ
+  amount       BigInt    // số tiền VND
   occurredOn   DateTime  @db.Date
   note         String?
   createdAt    DateTime  @default(now())
@@ -310,7 +319,7 @@ trên loopback với schema public và chạy tuần tự; guard chặn URL khô
 
 ## 9. API (REST, prefix `/api/v1`)
 
-Mọi route trừ `/health` và `/auth/*` yêu cầu đăng nhập và lọc theo `ownerId` của phiên. Tiền trong JSON là **chuỗi số nguyên** (`"566000"`).
+Mọi route trừ `/health` và `/auth/*` yêu cầu đăng nhập. Route tài chính v2 kiểm tra membership theo phiên và lọc theo sổ đang hoạt động. Tiền trong JSON là **chuỗi số nguyên** (`"566000"`).
 
 | Method | Path | Mô tả |
 |---|---|---|
@@ -334,6 +343,10 @@ Mọi route trừ `/health` và `/auth/*` yêu cầu đăng nhập và lọc the
 | GET | `/reports/by-category?type&year&month?` | 200: `{ categories: [{ category, amount }], total }`; bỏ `month` = cả năm |
 | GET | `/reports/monthly?type&year` | 200: `{ months: [{ month, amount }], total }`, đủ 12 tháng |
 | GET | `/export.csv?from&to` | v1.1 — CSV UTF-8 BOM |
+
+### Contract API v2
+
+Duy trì prefix hiện tại. `GET /ledger` trả sổ đang hoạt động và thành viên. `GET/POST /ledger/invitations` liệt kê và tạo lời mời. `DELETE /ledger/invitations/:id` thu hồi lời mời của người gửi. `POST /ledger-invitations/accept` nhận lời và gộp lịch sử. `POST /ledger/leave` tách người gọi và các bản ghi của họ. Web gửi `X-Ledger-Id` để phát hiện sổ đã đổi. Sau khi sổ tham gia một lần gộp hoặc tách, API yêu cầu header này với thao tác ghi. Ghi chép hỗ trợ lọc `createdById`. Mọi thành viên được sửa giao dịch của nhau, còn quyền xoá mềm thuộc người ghi ban đầu.
 
 Lỗi thống nhất: `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "details": {...} } }` với HTTP status đúng.
 
@@ -363,7 +376,9 @@ Contract dùng chung được khai báo tại `packages/shared/src/schemas/`:
 
 ## 10. Kế hoạch thực hiện
 
-Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầu phase sau khi phase trước còn task chưa tick.
+**Thứ tự ưu tiên cập nhật ngày 16/12/2026 theo yêu cầu chủ dự án:** triển khai sổ chung v2 (8.1) trước, sau đó hoàn tất phần tồn đọng 5.5 → 5.6 → 6.1 → 6.2 → 7.1–7.4, cuối cùng nghiệm thu tổng thể theo mục 10.1. Giữ nguyên mã task để truy vết; số phase không còn quyết định thứ tự thực hiện. Mỗi lần chỉ triển khai một task con, qua vòng triển khai/reviewer PASS rồi mới tick và chuyển bước. Việc ưu tiên v2 không đồng nghĩa các task phát hành cũ đã hoàn thành.
+
+Các quy tắc v1 về sổ riêng và ownerId mô tả hành vi đang có. Cho phép mở rộng chúng trong task 8.1 đã được chủ dự án ưu tiên; phải chốt và cập nhật contract dữ liệu/API trước khi sửa code, giữ nguyên các yêu cầu bảo mật, độ chính xác tiền, xoá mềm và không mất lịch sử. Không tự quyết các quy tắc nghiệp vụ đang mở ở mục 11. Chỉ hỗ trợ VND; đa tiền tệ đã được chủ dự án loại khỏi phạm vi ngày 16/12/2026.
 
 ### Phase 0 — Khởi tạo (≈ 0,5 ngày)
 - [x] **0.1** Monorepo pnpm, TS strict, ESLint + Prettier, scripts gốc `dev`, `build`, `lint`, `typecheck`, `test`. *Nghiệm thu:* `pnpm lint && pnpm typecheck` pass. *Review:* PASS; lint/typecheck/test/build và smoke shared watcher đã kiểm chứng, chưa có test nghiệp vụ ở bước scaffold.
@@ -419,15 +434,35 @@ Làm theo thứ tự; mỗi task có tiêu chí nghiệm thu. Không bắt đầ
 - [ ] **7.3** Khoá app bằng sinh trắc học (chỉ native).
 - [ ] **7.4** Icon, splash, cấu hình build và hướng dẫn phát hành TestFlight / Google Play Internal Testing.
 
-### Phase 8 — v2
-- [ ] **8.1** Sổ chung: bảng `Ledger`, `Membership(role)`, chuyển `ownerId` → `ledgerId`, mời thành viên.
-- [ ] **8.2** Đa tiền tệ: thêm giá trị enum `Currency`, chuyển ví khác tiền tệ (`amountFrom`/`amountTo`).
+### Phase 8 — v2: Một sổ đang dùng, nhiều thành viên
 
-**Ước lượng v1.0 (Phase 0–5): khoảng 12 ngày làm việc của một dev.** Phase 7 khoảng 3–4 ngày.
+- [x] **8.1** Mỗi tài khoản dùng đúng một sổ đang hoạt động. Sổ có thể có 1, 2, 3, 4 hoặc nhiều người hơn. Khi nhận lời mời, lịch sử chi tiêu và ghi chú được gộp hai chiều. Mọi thành viên xem và sửa được giao dịch của nhau. Chỉ dùng VND.
+
+| Task | Công việc theo thứ tự | Tiêu chí nghiệm thu |
+|---|---|---|
+| **8.1.a** | Chốt thiết kế dữ liệu, API, lời mời, quyền thao tác và luồng rời sổ theo [bản thiết kế](docs/SHARED-LEDGER-PLAN.md). | Hoàn tất. Đã đồng bộ mục 7–9 và review PASS. |
+| **8.1.b** | Kiểm chứng backup/restore local, thêm Ledger/Membership và chuyển mỗi tài khoản hiện tại sang một sổ một người. Giữ ID, người ghi, dữ liệu xoá mềm và lịch sử chống ghi trùng. | Đối chiếu số lượng, liên kết, số dư và tổng Thu/Chi trước/sau migration. **Review PASS:** lint, typecheck và 545 test đạt. PostgreSQL 16.16 local restore từ bản sao logic của dữ liệu thử và migration đạt. Đối chiếu từng bản ghi VND, ví ẩn, xoá mềm, tác giả, chống trùng và ghi tương thích v1 đạt. |
+| **8.1.c** | Chuyển API tài chính sang phạm vi sổ lấy từ phiên. Thực thi quyền xem/sửa, kiểm tra tham chiếu trong cùng sổ và giữ người ghi ban đầu. | Thành viên xem/sửa được, tài khoản ngoài sổ không truy cập được, retry không tạo bản ghi trùng. **Review PASS:** lint/typecheck đạt, kiểm tra hồi quy phát hiện một mã lỗi khóa ngoại từ trigger, đã sửa và chạy lại 17 test schema/scope đạt. Đã kiểm chứng dữ liệu v1 ghi giữa hai migration trên PostgreSQL 16. |
+| **8.1.d** | Làm luồng mời, nhận, gộp và rời sổ. Gộp dữ liệu và membership trong một transaction, giữ riêng ví/danh mục trùng tên. Khi một người rời, chuyển các khoản họ đã ghi sang sổ đang dùng của họ và tính lại số dư. | Retry và nhận đồng thời không gộp trùng. Rời sổ giữ đúng người ghi và dữ liệu, nhóm còn lại tiếp tục dùng sổ, quyền truy cập cập nhật đúng. **Review PASS:** 48 test vòng đời, phân quyền, ví và danh mục đạt trên PostgreSQL 16, gồm nhận lời đồng thời, mời sai email, thu hồi/hết hạn, rời và tham gia lại sổ. |
+| **8.1.e** | Mở thẳng sổ đang dùng, thêm quản lý lời mời và thành viên, lọc Ghi chép theo Tất cả, Tôi hoặc từng người ghi. Hiển thị rõ việc chia sẻ lịch sử trước khi nhận lời. | Giao diện hoạt động ở ba viewport. Cache và bản nháp xử lý đúng khi sổ thay đổi. **Review PASS:** 33 test web tập trung và luồng mới qua Playwright ở 390×844, 820×1180, 1440×900. Query cache dùng mã sổ và danh sách thế hệ thành viên, tải lại khi refocus/chuyển trang. |
+| **8.1.f** | Review và kiểm thử toàn luồng với ít nhất bốn tài khoản đã có lịch sử. | Mời lần lượt để sổ tăng lên 2, 3, 4 thành viên. Kiểm tra chia sẻ hai chiều, sửa khoản của nhau, lọc theo người ghi, rời sổ và hồi quy luồng một người. **Review PASS ngày 16/12/2026:** lint, typecheck, build và 550 test đạt trên PostgreSQL 16 local. Playwright đạt 9 lượt ở 390×844, 820×1180 và 1440×900, gồm luồng bốn tài khoản, luồng nghiệp vụ một người và hồi quy sửa/xoá theo người ghi. |
+
+### 10.1 Nghiệm thu tổng thể sau khi hoàn tất các nhóm công việc
+- [ ] **A.1** Đối chiếu và cập nhật bằng chứng 5.5: production Google login/ghi đọc thật, PR preview API/DB riêng, guard migration, phạm vi token và tài khoản không gắn phương thức thanh toán. Đã có xác nhận cài/mở PWA Android và iOS ở 5.1; không yêu cầu nghiệm thu lại phần đó nếu không có thay đổi ảnh hưởng.
+- [ ] **A.2** Hoàn tất 5.6: backup mã hoá đầu tiên và restore local thành công, gồm dữ liệu sổ chung. Backup/restore local phục vụ migration 8.1 phải làm trước migration, không đợi tới bước này.
+- [ ] **A.3** Chạy lint/typecheck/test/build và E2E API/PostgreSQL thật: đăng nhập, ví, danh mục, thu/chi, chuyển ví, lịch, báo cáo, sổ nhiều thành viên, gộp/rời sổ và Ghi chép theo người, CSV và tìm kiếm; kiểm tra ở 390×844, 820×1180, 1440×900.
+- [ ] **A.4** Nghiệm thu web/PWA: deep link/reload, offline shell/reconnect, cập nhật giữ bản nháp, phiên nhiều tab, bàn phím và Accessibility ≥ 90 sau các thay đổi.
+- [ ] **A.5** Nghiệm thu native sau 7.1–7.4: Google/Apple login, token an toàn, sinh trắc học, mở lại app, lưu/chia sẻ file và luồng tài chính trên Android/iOS. Ghi rõ emulator/simulator/thiết bị thật; phần chưa chạy giữ pending.
+- [ ] **A.6** Reviewer xác nhận bằng chứng, cập nhật trạng thái từng task, README và docs/DEPLOY.md theo tính năng cuối cùng; ghi các giới hạn còn lại. Chỉ kết luận hoàn tất khi tất cả tiêu chí liên quan đạt, không tick thay cho kiểm tra chưa chạy.
+
+Ước lượng cũ v1.0 khoảng 12 ngày và Phase 7 khoảng 3–4 ngày là tham khảo lịch sử; chưa có ước lượng cho kế hoạch mở rộng. Ước lượng lại sau khi chốt 8.1.a và điều kiện kiểm thử native.
 
 ## 11. Câu hỏi mở
 
-(Chưa có. Ba câu hỏi về số dư đã được chủ dự án chốt và ghi tại mục 2, mục 8.3.)
+Quyết định đã chốt và cách dùng 8.1 được ghi tại [docs/SHARED-LEDGER-PLAN.md](docs/SHARED-LEDGER-PLAN.md).
+
+Các quyết định v1 về số dư vẫn giữ theo mục 2 và 8.3. Cần chốt trước bước triển khai phụ thuộc:
+- **7.1–7.4:** Xác nhận môi trường Mac/Xcode, thiết bị Android/iOS và tài khoản phát hành sẵn có trước khi cam kết nghiệm thu native/phát hành thử nghiệm.
 
 ## 12. Môi trường và triển khai miễn phí
 

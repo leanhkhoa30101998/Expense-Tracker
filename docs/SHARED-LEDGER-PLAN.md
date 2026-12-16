@@ -1,0 +1,34 @@
+# Task 8.1.a — Một sổ cho những người cùng quản lý chi tiêu
+
+## Nghiệp vụ đã chốt
+
+Mỗi tài khoản sử dụng đúng một sổ đang hoạt động. Ban đầu sổ có một người. Một sổ hỗ trợ 1, 2, 3, 4 hoặc nhiều thành viên hơn. Mỗi lời mời thêm một người, không đặt giới hạn số thành viên theo nghiệp vụ. Khi người được mời đồng ý gộp sổ, mọi thành viên xem được toàn bộ chi tiêu, ghi chú và lịch sử đã gộp, kể cả dữ liệu trước ngày họ tham gia. Giao diện mở thẳng vào sổ hiện tại.
+
+Màn Ghi chép hiển thị lịch sử theo người ghi, với bộ lọc Tất cả, Tôi và từng người ghi. Người đã rời vẫn có thể xuất hiện trong bộ lọc nếu còn bản ghi được giữ trong sổ. Giao dịch và ghi chú giữ người tạo ban đầu sau khi gộp hoặc được người khác chỉnh sửa. Phần của từng người là cách xem dữ liệu trong cùng một sổ và mọi thành viên đều thấy được. Mọi thành viên được sửa giao dịch của nhau. Quyền xoá mềm giữ theo người ghi vì quyết định này chỉ xác nhận quyền sửa.
+
+## Cách dùng
+
+Mở **Cài đặt → Thành viên trong sổ**, nhập email và tạo lời mời. Sao chép liên kết để gửi cho người được mời. Họ mở liên kết, đăng nhập bằng email được mời và xác nhận chia sẻ lịch sử hai chiều. Sau khi tham gia, vào **Ghi chép → Người ghi** để xem theo từng thành viên.
+
+Để ngừng dùng chung, mở **Cài đặt → Thành viên trong sổ → Rời sổ**. Các khoản do người rời ghi vẫn đi theo họ nếu từng được người khác sửa. Các thành viên còn lại tiếp tục dùng sổ hiện tại.
+
+## Contract dự kiến cho mục 7–9 của PROJECT.md
+
+- Dữ liệu dùng Ledger và Membership. Mỗi user có tối đa một membership hoạt động. Không phân loại sổ. Backfill mỗi tài khoản hiện có vào một sổ một người, giữ ngày, tiền VND, ID, người tạo và lịch sử xoá mềm.
+- Khi nhận lời mời, gộp sổ một người của người nhận vào sổ của người mời và chuyển membership trong cùng transaction. Khóa hai sổ theo thứ tự ID, kiểm tra lại quyền và trạng thái lời mời. Đề xuất mỗi lời mời thêm một người. Nếu người nhận đang dùng chung với nhóm khác, họ cần rời nhóm đó trước khi nhận lời. Giữ dấu vết sổ nguồn và giao dịch chống trùng để retry không gộp hoặc ghi hai lần.
+- Giữ nguyên ví và danh mục của các thành viên, kể cả khi trùng tên. Giữ liên kết giao dịch và lịch sử. Đề xuất phân biệt tên trùng bằng nhãn người ghi hoặc nguồn, không tự gộp số dư.
+- API tài chính suy ra sổ từ membership của phiên. Đề xuất GET /ledger cho sổ hiện tại, POST /ledger/invitations để mời, POST /ledger-invitations/accept để chấp nhận và bộ lọc createdById cho danh sách giao dịch. Chấp nhận ID người ghi xuất hiện trong dữ liệu sổ hiện tại. Phạm vi truy cập được kiểm tra ở server.
+- Màn xác nhận lời mời nói rõ lịch sử và ghi chú cũ sẽ hiển thị cho thành viên mới và tất cả thành viên hiện tại. Sau khi nhận, tải lại sổ và xoá cache tài chính cũ. Nếu sổ thay đổi khi một form đang mở, yêu cầu tải lại trước khi ghi.
+- Mời từng người bằng liên kết gắn email, hết hạn sau 7 ngày theo đề xuất hiện tại. Khi một người rời, họ giữ các giao dịch và ghi chú do mình ghi, gồm cả mục cũ và mục đã xoá mềm. Các thành viên còn lại tiếp tục dùng sổ hiện tại. Ai sửa lần cuối không làm đổi người ghi. Người rời nhận một sổ đang dùng riêng với các bản ghi của mình. Giữ các tham chiếu ví và danh mục cần thiết bằng bản sao cấu hình trong sổ đích, không sao chép giao dịch của người kia. Chuyển tiền phân theo người tạo và giữ đủ hai ví tham chiếu. Tính lại số dư theo dữ liệu còn lại trong từng sổ. Giá trị số dư ban đầu chỉ giữ ở ví gốc để tránh nhân đôi.
+
+## Nghiệm thu thiết kế
+
+Các mặc định triển khai được đề xuất cho bản đầu:
+
+- Membership giữ lịch sử tham gia và rời. DB ràng buộc tối đa một membership hoạt động cho mỗi user, còn transaction tạo tài khoản, gộp và rời bảo đảm user luôn có sổ. Mỗi thành viên có quyền mời. Lời mời gắn email đã xác minh, lưu hash token, dùng một lần, có thể thu hồi bởi người mời. Từ chối lời mời còn hiệu lực nếu người mời đã rời sổ hoặc người nhận đang ở nhóm khác mà chưa rời.
+- `GET /ledger` trả sổ hiện tại và danh sách thành viên. `POST /ledger/leave` tách người gọi khỏi sổ có nhiều thành viên. Client gửi `X-Ledger-Id` với thao tác ghi tài chính để phát hiện bản nháp cũ. Server vẫn lấy quyền từ membership, kiểm tra scope trong transaction ghi và trả 409 nếu sổ đã đổi. Bộ lọc người ghi chấp nhận ID xuất hiện trong dữ liệu sổ hiện tại, kể cả thành viên đã rời. ID bên ngoài phạm vi trả 404.
+- Phạm vi chống ghi trùng gồm sổ, user thao tác, loại thao tác và key. Kiểm tra quyền hiện tại trước khi replay. Gộp và rời giữ record cùng giao dịch liên quan và chỉ replay khi response còn thuộc sổ hiện tại. Kiểm tra quyền và chuyển dữ liệu dưới cùng quy ước khoá để tránh request đang ghi lọt qua lúc thay đổi membership.
+- Tên ví và danh mục trùng giữa các nguồn được giữ khi gộp. Tham chiếu bằng ID và ràng buộc cùng sổ, gồm loại danh mục với giao dịch. Rà soát unique index theo tên trước khi gộp. Migration đầu mở rộng schema và backfill nhưng giữ scope v1 để API cũ còn chạy. Chỉ cắt scope cũ sau khi luồng v2 chuyển đủ thao tác đọc/ghi và đã kiểm tra dữ liệu tạo trong giai đoạn chuyển tiếp.
+
+Dùng ít nhất bốn tài khoản đã có lịch sử, trong đó có ví trùng tên và ghi chú cũ. Mời lần lượt để sổ tăng từ 1 lên 2, 3 rồi 4 thành viên. Sau mỗi lần mời, xác nhận mọi thành viên mở cùng sổ, thấy đủ lịch sử và lọc đúng theo người ghi. Tổng VND giữ nguyên giá trị của từng bản ghi, ví và chuyển tiền. Retry lời mời không nhân đôi dữ liệu. Tài khoản ngoài sổ không đọc được ghi chú.
+Khi tách, kiểm tra khoản do người kia sửa vẫn về đúng người ghi, không có giao dịch bị nhân đôi, hai bên mất quyền đọc các khoản thuộc sổ bên kia, và nhóm còn lại tiếp tục dùng chung sổ.

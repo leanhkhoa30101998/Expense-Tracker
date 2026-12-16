@@ -63,6 +63,15 @@ async function activeWalletIds(context: BrowserContext) {
   return wallets.map(({ id }) => id).sort();
 }
 
+async function activeCategoryLabels(context: BrowserContext) {
+  const response = await context.request.get(`${testApiUrl}/categories`);
+  expect(response.ok()).toBeTruthy();
+  const { categories } = (await response.json()) as {
+    categories: { type: string; name: string }[];
+  };
+  return categories.map(({ type, name }) => `${type}:${name}`).sort();
+}
+
 test('shares historical notes with four members, filters authors and handles departure', async ({
   page,
   browser,
@@ -82,6 +91,8 @@ test('shares historical notes with four members, filters authors and handles dep
     .toBe(true);
   const host = await seedAccount(page.context(), 'An');
   const hostLedgerId = (await getLedger(page.context())).id;
+  const defaultCategories = await activeCategoryLabels(page.context());
+  expect(defaultCategories.length).toBeGreaterThan(0);
   const guestContexts: BrowserContext[] = [];
   const guests = [];
 
@@ -129,6 +140,8 @@ test('shares historical notes with four members, filters authors and handles dep
       expect(new URL(guestPage.url()).hash).toBe('');
       expect((await getLedger(context)).id).toBe(hostLedgerId);
       expect((await getLedger(page.context())).members).toHaveLength(index + 2);
+      expect(await activeCategoryLabels(context)).toEqual(defaultCategories);
+      expect(await activeCategoryLabels(page.context())).toEqual(defaultCategories);
     }
 
     const selected = guests[1]!;
@@ -174,6 +187,9 @@ test('shares historical notes with four members, filters authors and handles dep
     );
     expect(await activeWalletIds(removed.page.context())).toEqual([removed.walletId]);
     expect(await activeWalletIds(selected.page.context())).toEqual([selected.walletId]);
+    expect(await activeCategoryLabels(page.context())).toEqual(defaultCategories);
+    expect(await activeCategoryLabels(removed.page.context())).toEqual(defaultCategories);
+    expect(await activeCategoryLabels(selected.page.context())).toEqual(defaultCategories);
 
     await selected.page.goto('/wallets');
     const hideWallet = selected.page.getByRole('button', { name: 'Ẩn ví Chi tiêu', exact: true });

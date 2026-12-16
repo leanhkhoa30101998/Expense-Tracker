@@ -35,7 +35,14 @@ export function createAuthRepo(db: Database) {
           data: {
             ...identity,
             wallets: { create: { ...defaults.wallet, sortOrder: 0 } },
-            categories: { createMany: { data: [...defaults.categories] } },
+            categories: {
+              createMany: {
+                data: defaults.categories.map((category) => ({
+                  ...category,
+                  defaultKey: `${category.type}:${category.sortOrder}`,
+                })),
+              },
+            },
           },
         });
       }

@@ -52,6 +52,14 @@ export function createCategoriesRepo(db: Prisma.TransactionClient) {
       if (input.name !== undefined) data.name = input.name;
       if (input.icon !== undefined) data.icon = input.icon;
       if (input.color !== undefined) data.color = input.color;
+      if (
+        (input.type !== undefined && input.type !== row.type) ||
+        (input.name !== undefined && input.name !== row.name) ||
+        (input.icon !== undefined && input.icon !== row.icon) ||
+        (input.color !== undefined && input.color !== row.color)
+      ) {
+        data.defaultKey = null;
+      }
       await db.category.updateMany({ where: { ledgerId, id, archivedAt: null }, data });
       return db.category.findFirstOrThrow({ where: { ledgerId, id } });
     },

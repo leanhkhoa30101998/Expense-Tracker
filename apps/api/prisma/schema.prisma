@@ -33,6 +33,31 @@ model User {
   transfers          Transfer[]
   sessions           Session[]
   idempotencyRecords IdempotencyRecord[]
+  memberships        Membership[]
+}
+
+model Ledger {
+  id                 String              @id @default(cuid())
+  createdAt          DateTime            @default(now())
+  memberships        Membership[]
+  wallets            Wallet[]
+  categories         Category[]
+  transactions       Transaction[]
+  transfers          Transfer[]
+  idempotencyRecords IdempotencyRecord[]
+}
+
+model Membership {
+  id       String    @id @default(cuid())
+  userId   String
+  ledgerId String
+  joinedAt DateTime  @default(now())
+  leftAt   DateTime?
+  user     User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  ledger   Ledger    @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+
+  // A partial unique index on active userId is managed in SQL.
+  @@index([ledgerId, leftAt])
 }
 
 model IdempotencyRecord {
@@ -46,7 +71,11 @@ model IdempotencyRecord {
   createdAt    DateTime @default(now())
   owner        User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
+  ledgerId String?
+  ledger   Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+
   @@unique([ownerId, operation, key])
+  @@index([ledgerId])
 }
 
 model Session {
@@ -79,8 +108,12 @@ model Wallet {
   transfersFrom  Transfer[]    @relation("TransfersFrom")
   transfersTo    Transfer[]    @relation("TransfersTo")
 
+  ledgerId String?
+  ledger   Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+
   @@unique([ownerId, name])
   @@unique([ownerId, id])
+  @@index([ledgerId])
 }
 
 model Category {
@@ -95,8 +128,12 @@ model Category {
   owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   transactions Transaction[]
 
+  ledgerId String?
+  ledger   Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+
   @@unique([ownerId, type, name])
   @@unique([ownerId, id, type])
+  @@index([ledgerId])
 }
 
 model Transaction {
@@ -115,6 +152,11 @@ model Transaction {
   wallet     Wallet    @relation(fields: [ownerId, walletId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
   category   Category  @relation(fields: [ownerId, categoryId, type], references: [ownerId, id, type], onDelete: Restrict, onUpdate: Restrict)
 
+  ledgerId    String?
+  ledger      Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+  createdById String?
+
+  @@index([ledgerId, occurredOn])
   @@index([ownerId, occurredOn])
   @@index([ownerId, walletId])
   @@index([ownerId, categoryId, type])
@@ -134,6 +176,11 @@ model Transfer {
   fromWallet   Wallet    @relation("TransfersFrom", fields: [ownerId, fromWalletId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
   toWallet     Wallet    @relation("TransfersTo", fields: [ownerId, toWalletId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
 
+  ledgerId    String?
+  ledger      Ledger? @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+  createdById String?
+
+  @@index([ledgerId, occurredOn])
   @@index([ownerId, occurredOn])
   @@index([ownerId, fromWalletId])
   @@index([ownerId, toWalletId])

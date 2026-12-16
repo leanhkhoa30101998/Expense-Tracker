@@ -38,7 +38,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   testDatabaseUrl({ TEST_DATABASE_URL: url });
   await database.$executeRaw`
-    TRUNCATE TABLE "IdempotencyRecord", "Session", "Transaction", "Transfer", "Category", "Wallet", "User"
+    TRUNCATE TABLE "IdempotencyRecord", "Session", "Transaction", "Transfer", "Category", "Wallet", "Membership", "Ledger", "User"
     RESTART IDENTITY CASCADE
   `;
   await database.user.createMany({

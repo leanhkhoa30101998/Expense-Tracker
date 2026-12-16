@@ -6,7 +6,8 @@ import { Button } from './ui/button';
 import { ResponsiveSheet } from './layout/ResponsiveSheet';
 import { EditTransaction } from './EditTransaction';
 import { useDayTransactions, useDeleteTransaction } from '@/features/transactions/api';
-import { vi } from '@/lib/i18n/vi';
+import { useLedgerContext } from '@/features/ledger/context';
+import { ledgerVi, vi } from '@/lib/i18n/vi';
 
 function DeleteConfirmation({
   transaction,
@@ -69,11 +70,19 @@ function DeleteConfirmation({
 export function DayTransactions({
   date,
   totals,
+  createdById,
 }: {
   date: string;
+  createdById?: string;
   totals?: CalendarResponse['totals'];
 }) {
-  const query = useDayTransactions(date);
+  const ledger = useLedgerContext()?.ledger;
+  const query = useDayTransactions(date, createdById);
+  const authorLabel = (authorId: string) =>
+    authorId === ledger?.viewerId
+      ? ledgerVi.me
+      : (ledger?.members.find((member) => member.userId === authorId)?.name ??
+        ledgerVi.formerMember);
   const displayedDate = query.data?.pages[0]?.date;
   const stale = !!displayedDate && displayedDate !== date;
   const rows = query.data?.pages.flatMap((page) => page.response.transactions) ?? [];
@@ -166,6 +175,9 @@ export function DayTransactions({
                       <small>
                         {transaction.wallet.name}
                         {transaction.wallet.archivedAt ? vi.archivedSuffix : ''}
+                        {ledger && transaction.createdById
+                          ? ` · ${authorLabel(transaction.createdById)}`
+                          : ''}
                       </small>
                     </span>
                     <span
@@ -227,7 +239,9 @@ export function DayTransactions({
                 onSaved={(saved) => {
                   if (generation.current === instance) close(saved.occurredOn !== date);
                 }}
-                onDelete={() => setConfirming(true)}
+                {...(!ledger || editing.createdById === ledger.viewerId
+                  ? { onDelete: () => setConfirming(true) }
+                  : {})}
               />
             </div>
             {confirming && (

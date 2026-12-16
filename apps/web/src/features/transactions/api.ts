@@ -10,21 +10,27 @@ import {
   type UpdateTransactionInput,
   type CreateTransactionInput,
 } from '@expense-tracker/shared';
-import { apiClient } from '@/lib/api-client';
+import { useFinancialScope } from '@/features/ledger/scope';
 
-export function useDayTransactions(date: string) {
+export function useDayTransactions(date: string, createdById?: string) {
+  const scope = useFinancialScope();
   return useInfiniteQuery({
-    queryKey: ['transactions', { from: date, to: date }],
+    queryKey: scope.key([
+      'transactions',
+      { from: date, to: date, ...(createdById ? { createdById } : {}) },
+    ]),
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) => ({
       date,
-      response: await apiClient.request(
-        `/transactions?from=${date}&to=${date}&limit=25${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
+      createdById,
+      response: await scope.request(
+        `/transactions?from=${date}&to=${date}&limit=25${createdById ? `&createdById=${encodeURIComponent(createdById)}` : ''}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
         { signal, schema: transactionsResponseSchema, notify: false },
       ),
     }),
     getNextPageParam: (last) => last.response.nextCursor ?? undefined,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous) =>
+      previous?.pages[0]?.createdById === createdById ? keepPreviousData(previous) : undefined,
   });
 }
 function useInvalidateLedger() {
@@ -37,10 +43,11 @@ function useInvalidateLedger() {
     );
 }
 export function useUpdateTransaction() {
+  const scope = useFinancialScope();
   const invalidate = useInvalidateLedger();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateTransactionInput }) =>
-      apiClient.request(`/transactions/${encodeURIComponent(id)}`, {
+      scope.request(`/transactions/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         body: input,
         schema: transactionSchema,
@@ -50,10 +57,11 @@ export function useUpdateTransaction() {
   });
 }
 export function useDeleteTransaction() {
+  const scope = useFinancialScope();
   const invalidate = useInvalidateLedger();
   return useMutation({
     mutationFn: (id: string) =>
-      apiClient.request(`/transactions/${encodeURIComponent(id)}`, {
+      scope.request(`/transactions/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         notify: false,
       }),
@@ -61,10 +69,11 @@ export function useDeleteTransaction() {
   });
 }
 export function useCreateTransaction() {
+  const scope = useFinancialScope();
   const invalidate = useInvalidateLedger();
   return useMutation({
     mutationFn: ({ input, key }: { input: CreateTransactionInput; key: string }) =>
-      apiClient.request('/transactions', {
+      scope.request('/transactions', {
         method: 'POST',
         body: input,
         headers: { 'Idempotency-Key': key },

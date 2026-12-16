@@ -1,3 +1,4 @@
+import { mockSoloLedger } from './mock-ledger';
 import { expect, test } from '@playwright/test';
 import type { OverviewResponse, Wallet, UpdateWalletInput } from '@expense-tracker/shared';
 import { vi } from '../src/lib/i18n/vi';
@@ -44,6 +45,7 @@ test('desktop overview only, retained scopes and wallet mutation refresh', async
     });
   let januarySuccess = false,
     overviewRequests = 0;
+  await mockSoloLedger(context);
   await context.route('**/api/v1/me', (route) =>
     route.fulfill({
       json: {

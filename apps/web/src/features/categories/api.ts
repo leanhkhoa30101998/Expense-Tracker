@@ -6,13 +6,14 @@ import {
   type CreateCategoryInput,
   type UpdateCategoryInput,
 } from '@expense-tracker/shared';
-import { apiClient } from '@/lib/api-client';
+import { useFinancialScope } from '@/features/ledger/scope';
 export function useCategories(enabled = true) {
+  const scope = useFinancialScope();
   return useQuery({
     enabled,
-    queryKey: ['categories'],
+    queryKey: scope.key(['categories']),
     queryFn: ({ signal }) =>
-      apiClient.request('/categories', { signal, schema: categoriesResponseSchema, notify: false }),
+      scope.request('/categories', { signal, schema: categoriesResponseSchema, notify: false }),
   });
 }
 function useInvalidateCategories() {
@@ -25,6 +26,7 @@ function useInvalidateCategories() {
     );
 }
 export function useSaveCategory() {
+  const scope = useFinancialScope();
   const invalidate = useInvalidateCategories();
   return useMutation({
     mutationKey: ['category-write'],
@@ -35,7 +37,7 @@ export function useSaveCategory() {
       id?: string;
       input: CreateCategoryInput | UpdateCategoryInput;
     }) =>
-      apiClient.request(id ? `/categories/${encodeURIComponent(id)}` : '/categories', {
+      scope.request(id ? `/categories/${encodeURIComponent(id)}` : '/categories', {
         method: id ? 'PATCH' : 'POST',
         body: input,
         schema: categorySchema,
@@ -45,11 +47,12 @@ export function useSaveCategory() {
   });
 }
 export function useHideCategory() {
+  const scope = useFinancialScope();
   const invalidate = useInvalidateCategories();
   return useMutation({
     mutationKey: ['category-write'],
     mutationFn: (id: string) =>
-      apiClient.request(`/categories/${encodeURIComponent(id)}`, {
+      scope.request(`/categories/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         notify: false,
       }),
@@ -57,11 +60,12 @@ export function useHideCategory() {
   });
 }
 export function useOrderCategories() {
+  const scope = useFinancialScope();
   const invalidate = useInvalidateCategories();
   return useMutation({
     mutationKey: ['category-write'],
     mutationFn: (ids: string[]) =>
-      apiClient.request('/categories/order', {
+      scope.request('/categories/order', {
         method: 'PUT',
         body: categoryOrderSchema.parse(ids.map((id, sortOrder) => ({ id, sortOrder }))),
         notify: false,

@@ -10,9 +10,23 @@ import { vi } from '@/lib/i18n/vi';
 import { Welcome } from './Welcome';
 
 export function Login() {
-  const container = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const search = useSearch({ from: '/_public/login' });
+  return (
+    <Welcome>
+      <GoogleLoginAction returnTo={safeReturnTo(search.returnTo)} navigate={navigate} />
+    </Welcome>
+  );
+}
+
+export function GoogleLoginAction({
+  returnTo,
+  navigate,
+}: {
+  returnTo?: string;
+  navigate?: ReturnType<typeof useNavigate>;
+}) {
+  const container = useRef<HTMLDivElement>(null);
   const login = useGoogleLogin();
   const mutate = login.mutateAsync;
   const [attempt, setAttempt] = useState(0);
@@ -44,52 +58,50 @@ export function Login() {
       .then(async (idToken) => {
         if (controller.signal.aborted) return;
         await mutate({ idToken });
-        if (!controller.signal.aborted)
-          await navigate({ to: safeReturnTo(search.returnTo), replace: true });
+        if (!controller.signal.aborted && returnTo && navigate)
+          await navigate({ to: returnTo, replace: true });
       })
       .catch(() => {
         if (!controller.signal.aborted) setStatus('error');
       });
     return () => controller.abort();
-  }, [attempt, mutate, navigate, search.returnTo]);
+  }, [attempt, mutate, navigate, returnTo]);
   const retry = () => {
     login.reset();
     setAttempt((value) => value + 1);
   };
   return (
-    <Welcome>
-      <section className="login-action" aria-label={vi.login}>
-        <div
-          ref={container}
-          className={status === 'error' ? 'google-button-slot is-hidden' : 'google-button-slot'}
-        />
-        {status === 'loading' && (
-          <p role="status" className="login-status">
-            <LoaderCircle aria-hidden="true" className="animate-spin" size={18} />
-            {vi.preparingGoogle}
-          </p>
-        )}
-        {(status === 'popup' || login.isPending) && (
-          <p role="status" className="login-status">
-            <LoaderCircle aria-hidden="true" className="animate-spin" size={18} />
-            {login.isPending ? vi.signingIn : vi.completeGooglePopup}
-          </p>
-        )}
-        {status === 'error' && (
-          <div className="login-error" role="alert">
-            <CircleAlert aria-hidden="true" size={20} />
-            <p>{login.isError ? vi.loginFailed : vi.googleUnavailable}</p>
-            <Button variant="outline" onClick={retry}>
-              {vi.retry}
-            </Button>
-          </div>
-        )}
-        {status === 'popup' && !login.isPending && (
-          <Button variant="ghost" className="login-cancel" onClick={retry}>
-            {vi.cancelLogin}
+    <section className="login-action" aria-label={vi.login}>
+      <div
+        ref={container}
+        className={status === 'error' ? 'google-button-slot is-hidden' : 'google-button-slot'}
+      />
+      {status === 'loading' && (
+        <p role="status" className="login-status">
+          <LoaderCircle aria-hidden="true" className="animate-spin" size={18} />
+          {vi.preparingGoogle}
+        </p>
+      )}
+      {(status === 'popup' || login.isPending) && (
+        <p role="status" className="login-status">
+          <LoaderCircle aria-hidden="true" className="animate-spin" size={18} />
+          {login.isPending ? vi.signingIn : vi.completeGooglePopup}
+        </p>
+      )}
+      {status === 'error' && (
+        <div className="login-error" role="alert">
+          <CircleAlert aria-hidden="true" size={20} />
+          <p>{login.isError ? vi.loginFailed : vi.googleUnavailable}</p>
+          <Button variant="outline" onClick={retry}>
+            {vi.retry}
           </Button>
-        )}
-      </section>
-    </Welcome>
+        </div>
+      )}
+      {status === 'popup' && !login.isPending && (
+        <Button variant="ghost" className="login-cancel" onClick={retry}>
+          {vi.cancelLogin}
+        </Button>
+      )}
+    </section>
   );
 }

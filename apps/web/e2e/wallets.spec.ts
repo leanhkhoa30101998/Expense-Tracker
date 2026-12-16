@@ -1,3 +1,4 @@
+import { mockSoloLedger } from './mock-ledger';
 import { expect, test } from '@playwright/test';
 import {
   walletSchema,
@@ -32,6 +33,7 @@ test('wallet balances, signed limits, initial adjustment and safe hiding persist
   });
   let fail = true,
     saveFail = true;
+  await mockSoloLedger(context);
   await context.route('**/api/v1/me', (route) =>
     route.fulfill({
       json: {

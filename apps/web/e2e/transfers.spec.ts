@@ -1,3 +1,4 @@
+import { mockSoloLedger } from './mock-ledger';
 import { expect, test } from '@playwright/test';
 import type { Wallet, Transfer, CreateTransferInput } from '@expense-tracker/shared';
 import { vi } from '../src/lib/i18n/vi';
@@ -44,6 +45,7 @@ test('transfer retry updates both wallets, preserves total and responsive draft'
     releaseTransfer: (() => void) | undefined;
   const transfers = new Map<string, Transfer>();
   const keys: string[] = [];
+  await mockSoloLedger(context);
   await context.route('**/api/v1/me', (route) =>
     route.fulfill({
       json: {

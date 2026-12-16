@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { transferSchema, type CreateTransferInput } from '@expense-tracker/shared';
-import { apiClient } from '@/lib/api-client';
+import { useFinancialScope } from '@/features/ledger/scope';
 
 export function useCreateTransfer() {
+  const scope = useFinancialScope();
   const client = useQueryClient();
   return useMutation({
     mutationKey: ['transfer-write'],
     mutationFn: ({ input, key }: { input: CreateTransferInput; key: string }) =>
-      apiClient.request('/transfers', {
+      scope.request('/transfers', {
         method: 'POST',
         body: input,
         headers: { 'Idempotency-Key': key },

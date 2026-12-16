@@ -393,3 +393,31 @@ export const vi = {
   backHome: 'Về trang chính',
   skipContent: 'Đến nội dung chính',
 } as const;
+
+export const ledgerVi = {
+  loading: 'Đang tải sổ',
+  loadFailed: 'Không tải được sổ đang dùng',
+  members: 'Thành viên trong sổ',
+  filter: 'Người ghi',
+  all: 'Tất cả',
+  me: 'Tôi',
+  formerMember: 'Thành viên cũ',
+  inviteEmail: 'Email người được mời',
+  createInvite: 'Tạo lời mời',
+  invitationLink: 'Liên kết lời mời',
+  copyLink: 'Sao chép liên kết',
+  copied: 'Đã sao chép liên kết',
+  copyFailed: 'Không sao chép được. Bạn có thể chọn và sao chép liên kết trong ô bên trên.',
+  revoke: 'Thu hồi',
+  leave: 'Rời sổ',
+  confirmLeave: 'Xác nhận rời sổ',
+  leaveDescription:
+    'Bạn sẽ giữ các khoản mình đã ghi trong sổ của mình. Các thành viên còn lại tiếp tục dùng sổ hiện tại.',
+  invitationTitle: 'Lời mời vào sổ chi tiêu',
+  invitationDescription:
+    'Khi bạn chấp nhận, bạn sẽ xem được lịch sử chi tiêu và ghi chú của nhóm. Mọi thành viên cũng sẽ xem được lịch sử chi tiêu và ghi chú cũ của bạn.',
+  signIn: 'Đăng nhập bằng tài khoản nhận lời mời để tiếp tục.',
+  accept: 'Chấp nhận lời mời',
+  invitationInvalid: 'Lời mời không hợp lệ, đã hết hạn hoặc dành cho tài khoản khác.',
+  invitationActionFailed: 'Không thực hiện được thao tác. Vui lòng thử lại.',
+};

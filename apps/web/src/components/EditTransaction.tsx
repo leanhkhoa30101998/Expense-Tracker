@@ -22,7 +22,7 @@ export function EditTransaction({
   transaction: Transaction;
   active: boolean;
   onSaved: (transaction: Transaction) => void;
-  onDelete: () => void;
+  onDelete?: () => void;
 }) {
   const id = useId();
   const wallets = useWallets(),
@@ -242,17 +242,19 @@ export function EditTransaction({
         </p>
       )}
       <div className="edit-actions">
-        <Button
-          type="button"
-          variant="ghost"
-          ref={deleteButton}
-          className="delete-entry-action"
-          disabled={update.isPending}
-          onClick={onDelete}
-        >
-          <Trash2 aria-hidden="true" size={18} />
-          {vi.deleteEntry}
-        </Button>
+        {onDelete && (
+          <Button
+            type="button"
+            variant="ghost"
+            ref={deleteButton}
+            className="delete-entry-action"
+            disabled={update.isPending}
+            onClick={onDelete}
+          >
+            <Trash2 aria-hidden="true" size={18} />
+            {vi.deleteEntry}
+          </Button>
+        )}
         <Button type="submit" disabled={update.isPending}>
           {update.isPending ? vi.saving : vi.saveChanges}
         </Button>

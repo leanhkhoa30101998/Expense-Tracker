@@ -142,6 +142,7 @@ model Wallet {
 
 model Category {
   id           String        @id @default(cuid())
+  defaultKey   String?
   copiedFromId String?
   ownerId      String
   type         TxType

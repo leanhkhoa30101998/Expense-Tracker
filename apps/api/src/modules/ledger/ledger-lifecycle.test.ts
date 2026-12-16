@@ -101,7 +101,8 @@ async function postExpense(
     where: { ownerId: referenceOwner.id, ledgerId },
   });
   const category = await db.category.findFirstOrThrow({
-    where: { ownerId: referenceOwner.id, ledgerId, type: 'EXPENSE' },
+    where: { ledgerId, type: 'EXPENSE', archivedAt: null },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
   });
   const payload = {
     walletId: wallet.id,
@@ -316,6 +317,37 @@ it('grows one ledger from one to four members, then moves only the departing aut
   expect(rejoin.json<Ledger>().id).toBe(sharedId);
   expect((await ledger(host)).members).toHaveLength(4);
   expect(await entries(host)).toHaveLength(6);
+});
+
+it('keeps a customized category with the same name when combining defaults', async () => {
+  const host = await login('host');
+  const guest = await login('guest');
+  const hostLedger = await ledger(host);
+  const guestLedger = await ledger(guest);
+  const category = await db.category.findFirstOrThrow({
+    where: { ledgerId: guestLedger.id, type: 'EXPENSE', name: 'Ăn uống' },
+  });
+  const updated = await app.inject({
+    method: 'PATCH',
+    url: `${base}/categories/${category.id}`,
+    headers: headers(guest, guestLedger.id),
+    payload: { icon: 'coffee' },
+  });
+  expect(updated.statusCode, updated.body).toBe(200);
+  const invitation = await invite(host, hostLedger.id, guest.email);
+  const joined = await accept(guest, invitation.token);
+  expect(joined.statusCode, joined.body).toBe(200);
+
+  const active = await db.category.findMany({
+    where: { ledgerId: hostLedger.id, type: 'EXPENSE', archivedAt: null },
+  });
+  expect(
+    active
+      .filter(({ name }) => name === 'Ăn uống')
+      .map(({ icon }) => icon)
+      .sort(),
+  ).toEqual(['coffee', 'utensils']);
+  expect(active.filter(({ name }) => name === 'Đi lại')).toHaveLength(1);
 });
 
 it('lists only the issuer’s pending invitations and rejects revoked or expired links', async () => {

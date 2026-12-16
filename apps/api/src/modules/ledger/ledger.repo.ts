@@ -73,6 +73,7 @@ export async function mergeLedgers(tx: Prisma.TransactionClient, source: string,
     where: { ledgerId: source },
     data: { ledgerId: target },
   });
+  await tx.$executeRaw`SELECT reconcile_default_categories(${target})`;
 }
 
 export async function splitLedger(
@@ -125,11 +126,16 @@ export async function splitLedger(
     tx.category.findMany({
       where: {
         ledgerId: source,
-        OR: [{ ownerId: actorId, copiedFromId: null }, { id: { in: categoryIds } }],
+        OR: [
+          { ownerId: actorId, copiedFromId: null, defaultKey: null },
+          { defaultKey: { not: null }, archivedAt: null },
+          { id: { in: categoryIds } },
+        ],
       },
       select: {
         id: true,
         copiedFromId: true,
+        defaultKey: true,
         name: true,
         type: true,
         color: true,

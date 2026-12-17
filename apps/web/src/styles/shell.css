@@ -714,3 +714,26 @@
   overflow: hidden;
   padding-top: 0;
 }
+
+/* Glass around the iOS keyboard can show the page below the raised drawer. */
+html:has(.responsive-sheet[data-follow-keyboard]) {
+  --entry-keyboard-surface: #faf9f6;
+  background-color: var(--entry-keyboard-surface);
+  color-scheme: light;
+}
+
+html:has(.responsive-sheet.dark[data-follow-keyboard]) {
+  --entry-keyboard-surface: #252332;
+  color-scheme: dark;
+}
+
+html:has(.responsive-sheet[data-follow-keyboard]) body {
+  background-color: var(--entry-keyboard-surface);
+}
+
+[data-slot='drawer-overlay']:has(+ .responsive-sheet[data-keyboard-open]) {
+  background: var(--entry-keyboard-surface);
+  backdrop-filter: none;
+  animation: none;
+  opacity: 1;
+}

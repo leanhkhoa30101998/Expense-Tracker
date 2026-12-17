@@ -37,12 +37,18 @@ export function fitDrawerToVisualViewport(drawer: HTMLDivElement | null) {
     drawer.style.setProperty('--drawer-visible-height', `${viewport.height}px`);
     drawer.toggleAttribute('data-short-viewport', viewport.height < 320);
     const coveredHeight = Math.max(0, window.innerHeight - viewport.height);
+    const focused = document.activeElement;
+    const editing = focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement;
+    drawer.toggleAttribute(
+      'data-keyboard-open',
+      coveredHeight > 80 &&
+        ((editing && drawer.contains(focused)) || drawer.hasAttribute('data-keyboard-open')),
+    );
     drawer.style.setProperty('--drawer-covered-height', `${coveredHeight}px`);
     const bottom = Math.max(0, coveredHeight - viewport.offsetTop);
     drawer.style.bottom = `${bottom}px`;
 
-    const focused = document.activeElement;
-    if (!(focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement)) return;
+    if (!editing) return;
     const scroller = focused.closest<HTMLElement>('[data-sheet-scroll]');
     if (!scroller || !drawer.contains(scroller)) return;
 

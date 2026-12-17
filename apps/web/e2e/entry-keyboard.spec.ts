@@ -37,6 +37,8 @@ for (const { width, height, keyboardHeight, dark } of [
     const note = dialog.getByLabel(vi.note, { exact: true });
     const save = dialog.getByRole('button', { name: vi.saveEntry, exact: true });
     const fields = dialog.locator('fieldset');
+    const backdrop = page.locator('[data-slot="drawer-overlay"]');
+    const surface = dark ? 'rgb(37, 35, 50)' : 'rgb(250, 249, 246)';
 
     async function setViewport(height: number, offsetTop: number, event: 'scroll' | 'resize') {
       await page.evaluate(
@@ -72,6 +74,11 @@ for (const { width, height, keyboardHeight, dark } of [
     await amount.click();
     await setViewport(keyboardHeight, 0, 'resize');
     await expectFitted(0, keyboardHeight);
+    await expect(backdrop).toHaveCSS('background-color', surface);
+    await expect(backdrop).toHaveCSS('opacity', '1');
+    await expect(backdrop).toHaveCSS('backdrop-filter', 'none');
+    await expect(page.locator('html')).toHaveCSS('background-color', surface);
+    expect((await backdrop.boundingBox())!.height).toBeGreaterThan(keyboardHeight);
     await expect(amount).toBeInViewport({ ratio: 1 });
     await amount.pressSequentially('20000');
     await expect(amount).toHaveValue('20.000');
@@ -88,6 +95,7 @@ for (const { width, height, keyboardHeight, dark } of [
     expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height);
     await setViewport(height, 0, 'resize');
     await expectFitted(0, height);
+    await expect(backdrop).not.toHaveCSS('background-color', surface);
     await expect(note).toHaveValue('Ghi chú khi bàn phím đang mở');
     await expect(amount).toHaveValue('20.000');
     await amount.click();
@@ -99,7 +107,7 @@ for (const { width, height, keyboardHeight, dark } of [
     await expect(note).toHaveValue('Ghi chú khi bàn phím đang mở');
     const noteLabel = (await fields.getByText(vi.note, { exact: true }).boundingBox())!;
     expect(noteLabel.y).toBeGreaterThanOrEqual((await fields.boundingBox())!.y);
-    await dialog.screenshot({ path: info.outputPath(`entry-${width}.png`) });
+    await page.screenshot({ path: info.outputPath(`entry-${width}.png`) });
 
     const saved = page.waitForResponse(
       (response) =>
@@ -108,6 +116,7 @@ for (const { width, height, keyboardHeight, dark } of [
     await save.click();
     expect((await saved).status()).toBe(201);
     await expect(dialog).toHaveCount(0);
+    await expect(page.locator('html')).not.toHaveCSS('background-color', surface);
 
     if (width === 320) {
       for (const [path, title] of [

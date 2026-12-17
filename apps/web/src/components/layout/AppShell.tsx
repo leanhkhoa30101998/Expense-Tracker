@@ -96,6 +96,7 @@ export function AppShell() {
         <ResponsiveSheet
           open={open}
           onOpenChange={changeOpen}
+          followKeyboard
           returnFocusRef={returnFocusRef}
           title={vi.addEntry}
           description={vi.addEntryDescription}

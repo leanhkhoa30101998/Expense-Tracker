@@ -684,3 +684,11 @@
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
 }
+
+.responsive-sheet[data-follow-keyboard] {
+  max-height: calc(var(--drawer-visible-height, 100dvh) - 16px);
+}
+
+.responsive-sheet[data-follow-keyboard] > .sheet-body {
+  scroll-padding-block: 8px 84px;
+}

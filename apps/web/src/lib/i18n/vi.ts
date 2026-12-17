@@ -421,3 +421,28 @@ export const ledgerVi = {
   invitationInvalid: 'Lời mời không hợp lệ, đã hết hạn hoặc dành cho tài khoản khác.',
   invitationActionFailed: 'Không thực hiện được thao tác. Vui lòng thử lại.',
 };
+
+export const exportVi = {
+  title: 'Xuất giao dịch CSV',
+  description: 'Chọn khoảng ngày để tải giao dịch trong sổ hiện tại.',
+  from: 'Từ ngày',
+  to: 'Đến ngày',
+  invalidRange: 'Chọn khoảng ngày hợp lệ. Ngày kết thúc phải từ ngày bắt đầu trở đi.',
+  saveFailed: 'Không thể lưu tệp CSV. Vui lòng thử lại.',
+  saved: 'Đã tạo tệp CSV.',
+  saving: 'Đang xuất CSV…',
+  save: 'Tải tệp CSV',
+};
+
+export const searchVi = {
+  open: 'Tìm ghi chú',
+  title: 'Tìm ghi chú giao dịch',
+  input: 'Nội dung ghi chú',
+  search: 'Tìm kiếm',
+  invalid: 'Nhập từ 1 đến 500 ký tự hợp lệ.',
+  searching: 'Đang tìm giao dịch…',
+  empty: 'Không tìm thấy giao dịch',
+  loaded: (count: number) => `Đã tải ${count} giao dịch.`,
+  failed: 'Chưa thể tìm giao dịch.',
+  more: 'Tải thêm',
+};

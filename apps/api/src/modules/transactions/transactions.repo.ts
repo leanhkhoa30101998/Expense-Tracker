@@ -65,6 +65,14 @@ export function createTransactionsRepo(db: Prisma.TransactionClient) {
           ledgerId,
           ...(query.createdById ? { createdById: query.createdById } : {}),
           deletedAt: null,
+          ...(query.q === undefined
+            ? {}
+            : {
+                note: {
+                  contains: query.q.replace(/[\\%_]/g, (char) => '\\' + char),
+                  mode: 'insensitive',
+                },
+              }),
           ...(query.walletId === undefined ? {} : { walletId: query.walletId }),
           ...(query.categoryId === undefined ? {} : { categoryId: query.categoryId }),
           ...(query.type === undefined ? {} : { type: query.type }),

@@ -81,6 +81,73 @@ async function list(query = '') {
 }
 
 describe('transactions CRUD, filtering and idempotency', () => {
+  it('searches only current-ledger notes across dates, with ordinary filters and pagination', async () => {
+    const older = await create({ ...input, note: 'Mua CÀ PHÊ' });
+    const newer = await create({ ...input, note: 'cà phê sáng', occurredOn: '2026-12-16' });
+    const deleted = await create({ ...input, note: 'Cà phê bị xoá' });
+    expect((await remove(deleted.id)).statusCode).toBe(204);
+    await create();
+    await db.wallet.update({ where: { id: input.walletId }, data: { name: 'Cà phê' } });
+
+    const outsideLogin = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/dev-login',
+      headers: NATIVE_HEADERS,
+      payload: { email: 'bob@example.test' },
+    });
+    expect(outsideLogin.statusCode, outsideLogin.body).toBe(200);
+    const { accessToken, user: outsideUser } = outsideLogin.json<{
+      accessToken: string;
+      user: { id: string };
+    }>();
+    const outside = outsideUser.id;
+    const outsideWallet = await db.wallet.findFirstOrThrow({ where: { ownerId: outside } });
+    const outsideCategory = await db.category.findFirstOrThrow({
+      where: { ownerId: outside, type: 'EXPENSE' },
+    });
+    const outsideHeaders = { ...NATIVE_HEADERS, authorization: `Bearer ${accessToken}` };
+    const outsidePost = await app.inject({
+      method: 'POST',
+      url: '/api/v1/transactions',
+      headers: { ...outsideHeaders, 'idempotency-key': randomUUID() },
+      payload: {
+        walletId: outsideWallet.id,
+        categoryId: outsideCategory.id,
+        type: 'EXPENSE',
+        amount: '10',
+        occurredOn: '2026-12-17',
+        note: 'Cà phê ở sổ khác',
+      },
+    });
+    expect(outsidePost.statusCode, outsidePost.body).toBe(201);
+    const q = encodeURIComponent('  Cà Phê  ');
+    const outsideSearch = await app.inject({
+      url: `/api/v1/transactions?q=${q}`,
+      headers: outsideHeaders,
+    });
+    expect(outsideSearch.statusCode, outsideSearch.body).toBe(200);
+    expect(transactionsResponseSchema.parse(outsideSearch.json()).transactions).toMatchObject([
+      { note: 'Cà phê ở sổ khác' },
+    ]);
+    const first = await list(`?q=${q}&limit=1`);
+    expect(first.transactions.map(({ id }) => id)).toEqual([newer.id]);
+    expect(first.nextCursor).not.toBeNull();
+    const second = await list(`?q=${q}&limit=1&cursor=${first.nextCursor}`);
+    expect(second.transactions.map(({ id }) => id)).toEqual([older.id]);
+    expect(second.nextCursor).toBeNull();
+    const filtered = await list(`?q=${q}&type=EXPENSE&to=2026-12-10`);
+    expect(filtered.transactions.map(({ id }) => id)).toEqual([older.id]);
+  });
+
+  it('treats SQL pattern characters in note searches literally', async () => {
+    const exact = await create({ ...input, note: 'Mã 50%_\\ cuối' });
+    await create({ ...input, note: 'Mã 50ab cuối' });
+    await create({ ...input, note: 'Mã 50%_ cuối' });
+    for (const phrase of ['50%_\\', '\\']) {
+      const result = await list(`?q=${encodeURIComponent(phrase)}`);
+      expect(result.transactions.map(({ id }) => id)).toEqual([exact.id]);
+    }
+  });
   it('creates expense beyond balance, updates type/date/note and soft deletes without changing first timestamp', async () => {
     const t = await create();
     expect(t).toMatchObject({ ...input, note: null, deletedAt: null });
@@ -356,7 +423,9 @@ describe('transactions CRUD, filtering and idempotency', () => {
       '?limit=101',
       '?from=2026-12-02&to=2026-12-01',
       '?cursor=invalid',
-      '?q=search',
+      '?q=%20',
+      '?q=%00',
+      `?q=${'a'.repeat(501)}`,
     ])
       expect(
         (await app.inject({ method: 'GET', url: '/api/v1/transactions' + query, headers }))

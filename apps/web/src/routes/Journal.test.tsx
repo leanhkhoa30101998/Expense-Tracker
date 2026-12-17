@@ -14,6 +14,11 @@ vitest.mock('@/platform/today', async (importOriginal) => ({
   ...(await importOriginal<typeof TodayModule>()),
   useToday: () => '2026-12-09',
 }));
+vitest.mock('@tanstack/react-router', () => ({
+  Link: ({ to, ...props }: React.ComponentProps<'a'> & { to: string }) => (
+    <a href={to} {...props} />
+  ),
+}));
 const december = {
   days: [{ date: '2026-12-09', expense: '1000000', income: '0' }],
   totals: { expense: '1000000', income: '0' },

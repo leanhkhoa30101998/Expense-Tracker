@@ -23,6 +23,7 @@ export interface RequestOptions<T> {
   headers?: HeadersInit;
   signal?: AbortSignal;
   schema?: z.ZodType<T>;
+  responseType?: 'blob';
   notify?: boolean;
 }
 interface ClientOptions {
@@ -96,8 +97,8 @@ export function createApiClient(options: ClientOptions) {
         transport(url.toString(), { ...init, signal: controller.signal }),
         controller.signal,
       );
-      const text = await waitFor(response.text(), controller.signal);
-      return new Response(response.status === 204 ? null : text, {
+      const bytes = await waitFor(response.arrayBuffer(), controller.signal);
+      return new Response(response.status === 204 ? null : bytes, {
         status: response.status,
         statusText: response.statusText,
         headers: response.headers,
@@ -219,7 +220,8 @@ export function createApiClient(options: ClientOptions) {
         }
         if (authEndpoint && /\/(google|dev-login)$/.test(url.pathname)) authSession.restore();
         if (response.status === 204) return undefined as T;
-        const value: unknown = await response.json();
+        const value: unknown =
+          request.responseType === 'blob' ? await response.blob() : await response.json();
         if (request.schema) {
           const parsed = request.schema.safeParse(value);
           if (!parsed.success) throw new ApiError('INVALID_RESPONSE', 0, vi.serverError);

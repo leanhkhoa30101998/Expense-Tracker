@@ -41,6 +41,9 @@ import { transactionsRoutes } from './modules/transactions/transactions.routes.j
 import { createReportsRepo } from './modules/reports/reports.repo.js';
 import { createReportsService } from './modules/reports/reports.service.js';
 import { reportsRoutes } from './modules/reports/reports.routes.js';
+import { createExportRepo } from './modules/export/export.repo.js';
+import { exportRoutes } from './modules/export/export.routes.js';
+import { createExportService } from './modules/export/export.service.js';
 import { registerAuth } from './plugins/auth.js';
 import { registerErrorHandler } from './plugins/error-handler.js';
 import { getPrismaClient, type Database } from './plugins/prisma.js';
@@ -179,6 +182,11 @@ export function buildApp(options: AppOptions = {}) {
     prefix: '/api/v1/reports',
     hooks,
     scope: { db: prisma, build: (tx) => createReportsService(createReportsRepo(tx)) },
+  });
+  typedApp.register(exportRoutes, {
+    prefix: '/api/v1',
+    hooks,
+    scope: { db: prisma, build: (tx) => createExportService(createExportRepo(tx)) },
   });
   return typedApp;
 }

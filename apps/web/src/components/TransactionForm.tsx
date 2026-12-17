@@ -135,7 +135,7 @@ function useTransactionForm(onSaved: () => void, enabled: boolean) {
         void submit(event);
       }}
     >
-      <fieldset disabled={create.isPending}>
+      <fieldset disabled={create.isPending} data-sheet-scroll>
         <legend className="sr-only">{vi.addEntry}</legend>
         <div className="edit-type-tabs" role="group" aria-label={vi.transactionType}>
           {(['EXPENSE', 'INCOME'] as const).map((value) => (

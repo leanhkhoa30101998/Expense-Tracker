@@ -35,15 +35,47 @@ export function fitDrawerToVisualViewport(drawer: HTMLDivElement | null) {
     // The keyboard shrinks the visible area. Pin the drawer to its bottom even
     // when Safari pans the visible area to bring the focused control into view.
     drawer.style.setProperty('--drawer-visible-height', `${viewport.height}px`);
-    const bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+    drawer.toggleAttribute('data-short-viewport', viewport.height < 320);
+    const coveredHeight = Math.max(0, window.innerHeight - viewport.height);
+    drawer.style.setProperty('--drawer-covered-height', `${coveredHeight}px`);
+    const bottom = Math.max(0, coveredHeight - viewport.offsetTop);
     drawer.style.bottom = `${bottom}px`;
+
+    const focused = document.activeElement;
+    if (!(focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement)) return;
+    const scroller = focused.closest<HTMLElement>('[data-sheet-scroll]');
+    if (!scroller || !drawer.contains(scroller)) return;
+
+    const field = focused.getBoundingClientRect();
+    const visible = scroller.getBoundingClientRect();
+    const label = focused.labels?.[0];
+    const labelTop =
+      label && scroller.contains(label) ? label.getBoundingClientRect().top : field.top;
+    const focusTop = field.bottom - labelTop + 12 <= visible.height ? labelTop : field.top;
+    const topGap = focusTop - visible.top - 6;
+    const bottomGap = field.bottom - visible.bottom + 6;
+    // Scroll the fields only. Moving the page can pan the iOS viewport again.
+    if (topGap < 0) scroller.scrollTop += topGap;
+    else if (bottomGap > 0) scroller.scrollTop += Math.min(topGap, bottomGap);
+  };
+
+  let frame: number | undefined;
+  const schedule = () => {
+    if (frame !== undefined) return;
+    frame = window.requestAnimationFrame(() => {
+      frame = undefined;
+      sync();
+    });
   };
 
   sync();
-  viewport.addEventListener('resize', sync);
-  viewport.addEventListener('scroll', sync);
+  viewport.addEventListener('resize', schedule);
+  viewport.addEventListener('scroll', schedule);
+  drawer.addEventListener('focusin', schedule);
   return () => {
-    viewport.removeEventListener('resize', sync);
-    viewport.removeEventListener('scroll', sync);
+    if (frame !== undefined) window.cancelAnimationFrame(frame);
+    viewport.removeEventListener('resize', schedule);
+    viewport.removeEventListener('scroll', schedule);
+    drawer.removeEventListener('focusin', schedule);
   };
 }

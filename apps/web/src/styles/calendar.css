@@ -68,7 +68,7 @@
 .calendar-weekdays,
 .calendar-week {
   display: grid;
-  grid-template-columns: repeat(7, minmax(44px, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 1px;
 }
 .calendar-weekdays {
@@ -90,9 +90,10 @@
 .calendar-week [role='gridcell'] {
   min-width: 0;
 }
+
 .calendar-day {
   width: 100%;
-  min-width: 44px;
+  min-width: 0;
   min-height: 64px;
   display: flex;
   flex-direction: column;

@@ -66,6 +66,34 @@ const envSchema = z
     JWT_SECRET: z.string().min(32),
     // Comma-separated Google OAuth client IDs (web/iOS/Android) accepted as ID token audience.
     GOOGLE_CLIENT_IDS: googleClientIdsSchema,
+    SEPAY_LOCAL_CONNECTION: z
+      .string()
+      .transform((value, ctx): unknown => {
+        try {
+          return JSON.parse(value);
+        } catch {
+          ctx.addIssue({ code: 'custom', message: 'Expected a JSON object' });
+          return z.NEVER;
+        }
+      })
+      .pipe(
+        z.strictObject({
+          id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
+          bank: z
+            .string()
+            .trim()
+            .min(1)
+            .max(100)
+            .transform((value) => value.toUpperCase()),
+          accountNumber: z.string().min(1).max(128),
+          secret: z.string().min(32).max(500),
+          actorId: z.string().min(1).max(128),
+          ledgerId: z.string().min(1).max(128),
+          walletId: z.string().min(1).max(128),
+          categoryId: z.string().min(1).max(128),
+        }),
+      )
+      .optional(),
   })
   .refine((value) => value.NODE_ENV !== 'production' || value.GOOGLE_CLIENT_IDS.length > 0, {
     path: ['GOOGLE_CLIENT_IDS'],

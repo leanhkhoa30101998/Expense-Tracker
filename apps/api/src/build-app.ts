@@ -17,6 +17,7 @@ import { createAccessTokens } from './lib/tokens.js';
 import { createAuthRepo } from './modules/auth/auth.repo.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
+import { bankWebhookRoutes } from './modules/bank-webhooks/bank-webhooks.routes.js';
 import { createCategoriesRepo } from './modules/categories/categories.repo.js';
 import { categoriesRoutes } from './modules/categories/categories.routes.js';
 import { createCategoriesService } from './modules/categories/categories.service.js';
@@ -142,6 +143,13 @@ export function buildApp(options: AppOptions = {}) {
     () => ({ status: 'ok' as const }),
   );
   typedApp.register(authRoutes, { prefix: '/api/v1/auth', config, hooks, service: authService });
+  if (config.NODE_ENV !== 'production' && config.SEPAY_LOCAL_CONNECTION) {
+    typedApp.register(bankWebhookRoutes, {
+      prefix: '/api/v1/webhooks',
+      db: prisma,
+      connection: config.SEPAY_LOCAL_CONNECTION,
+    });
+  }
   typedApp.register(ledgerRoutes, {
     prefix: '/api/v1',
     hooks,

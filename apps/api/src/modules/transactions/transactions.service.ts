@@ -8,7 +8,11 @@ import {
   type UpdateTransactionInput,
 } from '@expense-tracker/shared';
 import { AppError } from '../../lib/errors.js';
-import type { TransactionRow, TransactionsRepo } from './transactions.repo.js';
+import type {
+  TransactionCreateOperation,
+  TransactionRow,
+  TransactionsRepo,
+} from './transactions.repo.js';
 
 function dto(row: TransactionRow): Transaction {
   const { wallet, category } = row;
@@ -73,7 +77,13 @@ export function createTransactionsService(repo: TransactionsRepo) {
             : null,
       };
     },
-    async create(ledgerId: string, actorId: string, key: string, input: CreateTransactionInput) {
+    async create(
+      ledgerId: string,
+      actorId: string,
+      key: string,
+      input: CreateTransactionInput,
+      operation?: TransactionCreateOperation,
+    ) {
       const normalized = {
         walletId: input.walletId,
         categoryId: input.categoryId,
@@ -83,7 +93,7 @@ export function createTransactionsService(repo: TransactionsRepo) {
         note: input.note ?? null,
       };
       const hash = createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
-      const result = await repo.create(ledgerId, actorId, key, hash, normalized, dto);
+      const result = await repo.create(ledgerId, actorId, key, hash, normalized, dto, operation);
       return { code: 201 as const, body: transactionSchema.parse(result.body) };
     },
     async update(ledgerId: string, id: string, input: UpdateTransactionInput) {

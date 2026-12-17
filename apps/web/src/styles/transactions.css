@@ -384,6 +384,18 @@
 .transaction-create-form .async-state {
   padding: 20px 6px;
 }
+
+.responsive-sheet[data-follow-keyboard]
+  .transaction-create-form
+  :is(input:not([inputmode='numeric']), select, textarea) {
+  /* iOS zooms the page on focus when the field text is smaller than 16px. */
+  font-size: 16px;
+}
+
+.responsive-sheet[data-follow-keyboard] .create-actions {
+  bottom: 0;
+  padding-block: 8px;
+}
 @media (max-width: 400px) {
   .category-grid {
     gap: 6px;

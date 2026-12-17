@@ -17,7 +17,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer';
-import { useTabletViewport } from '@/platform/viewport';
+import { fitDrawerToVisualViewport, useTabletViewport } from '@/platform/viewport';
 import { vi } from '@/lib/i18n/vi';
 import { useTheme } from './ThemeProvider';
 
@@ -28,6 +28,7 @@ export interface ResponsiveSheetProps {
   description: string;
   children: ReactNode;
   returnFocusRef?: RefObject<HTMLElement | null>;
+  followKeyboard?: boolean;
 }
 export function ResponsiveSheet({
   open,
@@ -36,6 +37,7 @@ export function ResponsiveSheet({
   description,
   children,
   returnFocusRef,
+  followKeyboard = false,
 }: ResponsiveSheetProps) {
   const tablet = useTabletViewport();
   const { dark } = useTheme();
@@ -68,8 +70,13 @@ export function ResponsiveSheet({
       </Dialog>
     );
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} autoFocus>
-      <DrawerContent className={className} onCloseAutoFocus={restoreFocus}>
+    <Drawer open={open} onOpenChange={onOpenChange} autoFocus repositionInputs={!followKeyboard}>
+      <DrawerContent
+        className={className}
+        data-follow-keyboard={followKeyboard || undefined}
+        ref={followKeyboard ? fitDrawerToVisualViewport : undefined}
+        onCloseAutoFocus={restoreFocus}
+      >
         <DrawerHeader>
           <DrawerTitle>{title}</DrawerTitle>
           <DrawerDescription>{description}</DrawerDescription>

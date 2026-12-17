@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { vi } from '../src/lib/i18n/vi';
+import { searchVi, vi } from '../src/lib/i18n/vi';
 import { devLogin, testApiUrl } from './auth-fixture';
 
-for (const { width, height, keyboardHeight } of [
-  { width: 414, height: 896, keyboardHeight: 390 },
-  { width: 320, height: 568, keyboardHeight: 260 },
+for (const { width, height, keyboardHeight, dark } of [
+  { width: 414, height: 896, keyboardHeight: 390, dark: true },
+  { width: 375, height: 667, keyboardHeight: 320, dark: false },
+  { width: 320, height: 568, keyboardHeight: 260, dark: true },
 ]) {
   test(`keeps the entry sheet and save action inside the keyboard viewport at ${width}px`, async ({
     context,
@@ -24,6 +25,7 @@ for (const { width, height, keyboardHeight } of [
       await calendar.evaluate((grid) => grid.clientWidth),
     );
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (dark) await page.getByRole('button', { name: vi.darkTheme, exact: true }).click();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page
       .getByRole('button', { name: vi.addEntry, exact: true })
@@ -34,16 +36,18 @@ for (const { width, height, keyboardHeight } of [
     const amount = dialog.getByLabel(vi.amount, { exact: true });
     const note = dialog.getByLabel(vi.note, { exact: true });
     const save = dialog.getByRole('button', { name: vi.saveEntry, exact: true });
+    const fields = dialog.locator('fieldset');
 
     async function setViewport(height: number, offsetTop: number, event: 'scroll' | 'resize') {
       await page.evaluate(
-        ({ height, offsetTop, event }) => {
+        async ({ height, offsetTop, event }) => {
           const viewport = window.visualViewport!;
           Object.defineProperties(viewport, {
             height: { configurable: true, value: height },
             offsetTop: { configurable: true, value: offsetTop },
           });
           viewport.dispatchEvent(new Event(event));
+          await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
         },
         { height, offsetTop, event },
       );
@@ -58,8 +62,8 @@ for (const { width, height, keyboardHeight } of [
       expect(box!.width).toBeCloseTo(width, 0);
       expect(box!.y).toBeGreaterThanOrEqual(top);
       expect(box!.y + box!.height).toBeCloseTo(top + height, 0);
-      const fields = await dialog.locator('fieldset').boundingBox();
-      expect(fields!.y + fields!.height).toBeLessThanOrEqual(action!.y);
+      const fieldBox = (await fields.boundingBox())!;
+      expect(fieldBox.y + fieldBox.height).toBeLessThanOrEqual(action!.y);
       expect(action!.y).toBeGreaterThan(top);
       expect(action!.y + action!.height).toBeLessThanOrEqual(top + height);
     }
@@ -68,6 +72,7 @@ for (const { width, height, keyboardHeight } of [
     await amount.click();
     await setViewport(keyboardHeight, 0, 'resize');
     await expectFitted(0, keyboardHeight);
+    await expect(amount).toBeInViewport({ ratio: 1 });
     await amount.pressSequentially('20000');
     await expect(amount).toHaveValue('20.000');
     await dialog.getByRole('button', { name: 'Ăn uống', exact: true }).click();
@@ -78,9 +83,23 @@ for (const { width, height, keyboardHeight } of [
     await setViewport(keyboardHeight - 18, 54, 'scroll');
     await expectFitted(54, keyboardHeight - 18);
     const noteBox = (await note.boundingBox())!;
-    const fieldBox = (await dialog.locator('fieldset').boundingBox())!;
+    const fieldBox = (await fields.boundingBox())!;
     expect(noteBox.y).toBeGreaterThanOrEqual(fieldBox.y);
     expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height);
+    await setViewport(height, 0, 'resize');
+    await expectFitted(0, height);
+    await expect(note).toHaveValue('Ghi chú khi bàn phím đang mở');
+    await expect(amount).toHaveValue('20.000');
+    await amount.click();
+    await setViewport(keyboardHeight, 0, 'resize');
+    await expectFitted(0, keyboardHeight);
+    await note.click();
+    await setViewport(keyboardHeight - 18, 54, 'scroll');
+    await expectFitted(54, keyboardHeight - 18);
+    await expect(note).toHaveValue('Ghi chú khi bàn phím đang mở');
+    const noteLabel = (await fields.getByText(vi.note, { exact: true }).boundingBox())!;
+    expect(noteLabel.y).toBeGreaterThanOrEqual((await fields.boundingBox())!.y);
+    await dialog.screenshot({ path: info.outputPath(`entry-${width}.png`) });
 
     const saved = page.waitForResponse(
       (response) =>
@@ -89,5 +108,20 @@ for (const { width, height, keyboardHeight } of [
     await save.click();
     expect((await saved).status()).toBe(201);
     await expect(dialog).toHaveCount(0);
+
+    if (width === 320) {
+      for (const [path, title] of [
+        ['/wallets', vi.wallets],
+        ['/reports', vi.reports],
+        ['/settings', vi.settings],
+        ['/search', searchVi.title],
+      ] as const) {
+        await page.goto(path);
+        await expect(
+          page.getByRole('heading', { name: title, level: 1, exact: true }),
+        ).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      }
+    }
   });
 }

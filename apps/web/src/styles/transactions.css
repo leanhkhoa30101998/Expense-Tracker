@@ -406,6 +406,11 @@
   scroll-padding-block: 6px;
 }
 
+.responsive-sheet[data-follow-keyboard][data-short-viewport] .transaction-create-form textarea {
+  height: 68px;
+  min-height: 68px;
+}
+
 .responsive-sheet[data-follow-keyboard] .create-actions {
   position: static;
   flex: none;

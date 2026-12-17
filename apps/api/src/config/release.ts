@@ -121,6 +121,18 @@ export function webBuildOutput(apiOrigin: string) {
   };
 }
 
+export function projectVerificationTokens(config: ReleaseEnv) {
+  if (config.RELEASE_TARGET === 'uat') {
+    const api = config.VERCEL_UAT_API_TOKEN;
+    const web = config.VERCEL_UAT_WEB_TOKEN;
+    if (!api || !web || api === web)
+      throw new Error('Expected separate UAT deployment verification credentials');
+    return { api, web };
+  }
+  if (!config.VERCEL_TOKEN) throw new Error('Missing deployment verification credentials');
+  return { api: config.VERCEL_TOKEN, web: config.VERCEL_TOKEN };
+}
+
 export function assertNoBuildSecrets(environment: Record<string, string | undefined>) {
   const forbidden = [
     'DATABASE_URL',
@@ -129,6 +141,8 @@ export function assertNoBuildSecrets(environment: Record<string, string | undefi
     'NEON_API_KEY',
     'JWT_SECRET',
     'VERCEL_TOKEN',
+    'VERCEL_UAT_API_TOKEN',
+    'VERCEL_UAT_WEB_TOKEN',
     'SEPAY_UAT_CONNECTION',
   ];
   if (forbidden.some((key) => environment[key])) {

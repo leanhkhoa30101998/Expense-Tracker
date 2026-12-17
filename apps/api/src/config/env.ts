@@ -184,6 +184,8 @@ const releaseEnvSchema = z.object({
   }, 'Expected the literal HTTPS production web origin'),
   API_DEPLOYMENT_URL: webOriginSchema.optional(),
   VERCEL_TOKEN: z.string().min(1).optional(),
+  VERCEL_UAT_API_TOKEN: z.string().min(1).optional(),
+  VERCEL_UAT_WEB_TOKEN: z.string().min(1).optional(),
 });
 
 export function readReleaseEnv(environment: Record<string, string | undefined> = process.env) {

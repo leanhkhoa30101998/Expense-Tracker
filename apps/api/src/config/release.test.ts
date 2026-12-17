@@ -6,6 +6,7 @@ import {
   assertNoBuildSecrets,
   deploymentSchema,
   localProjectSettings,
+  projectVerificationTokens,
   verifiedApiOrigin,
   verifyApiHealth,
   verifyReleaseProjects,
@@ -46,11 +47,38 @@ describe('production release guards and routing', () => {
     expect(uat).toContain('MIGRATION_TARGET: uat');
     expect(uat).toContain('head_sha=$GITHUB_SHA');
     expect(uat).toContain('UAT deployment and smoke checks passed');
+    expect(uat).not.toContain('secrets.VERCEL_TOKEN');
+    expect(uat.match(/secrets\.VERCEL_UAT_API_TOKEN/g)).toHaveLength(3);
+    expect(uat.match(/secrets\.VERCEL_UAT_WEB_TOKEN/g)).toHaveLength(3);
     expect(production).toContain('[[ "$UAT_ACCEPTED" == true');
     expect(production).toContain('actions/workflows/uat.yml');
     expect(production).toContain('.head_sha == $sha');
     expect(production).toContain('.name == "UAT deployment and smoke checks passed"');
     expect(production).toMatch(/release:\s+needs: authorize[\s\S]*?environment: api-production/);
+  });
+
+  it('uses separate verification credentials in UAT and retains the production token', () => {
+    const config = readReleaseEnv({
+      ...base,
+      RELEASE_TARGET: 'uat',
+      PRODUCTION_API_PROJECT_ID: 'prj_ProdApi',
+      PRODUCTION_WEB_PROJECT_ID: 'prj_ProdWeb',
+      PRODUCTION_WEB_ORIGIN: 'https://production-web.vercel.app',
+      VERCEL_TOKEN: 'shared',
+      VERCEL_UAT_API_TOKEN: 'api-only',
+      VERCEL_UAT_WEB_TOKEN: 'web-only',
+    });
+    expect(projectVerificationTokens(config)).toEqual({ api: 'api-only', web: 'web-only' });
+    expect(() =>
+      projectVerificationTokens({ ...config, VERCEL_UAT_WEB_TOKEN: undefined }),
+    ).toThrow();
+    expect(() =>
+      projectVerificationTokens({ ...config, VERCEL_UAT_WEB_TOKEN: 'api-only' }),
+    ).toThrow();
+    expect(projectVerificationTokens(readReleaseEnv({ ...base, VERCEL_TOKEN: 'prod' }))).toEqual({
+      api: 'prod',
+      web: 'prod',
+    });
   });
 
   it('requires UAT projects and hostname to be separate from production', () => {

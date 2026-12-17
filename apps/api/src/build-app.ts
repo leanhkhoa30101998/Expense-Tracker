@@ -143,11 +143,17 @@ export function buildApp(options: AppOptions = {}) {
     () => ({ status: 'ok' as const }),
   );
   typedApp.register(authRoutes, { prefix: '/api/v1/auth', config, hooks, service: authService });
-  if (config.NODE_ENV !== 'production' && config.SEPAY_LOCAL_CONNECTION) {
+  const bankConnection =
+    config.NODE_ENV === 'production'
+      ? config.APP_ENV === 'uat'
+        ? config.SEPAY_UAT_CONNECTION
+        : undefined
+      : config.SEPAY_LOCAL_CONNECTION;
+  if (bankConnection) {
     typedApp.register(bankWebhookRoutes, {
       prefix: '/api/v1/webhooks',
       db: prisma,
-      connection: config.SEPAY_LOCAL_CONNECTION,
+      connection: bankConnection,
     });
   }
   typedApp.register(ledgerRoutes, {

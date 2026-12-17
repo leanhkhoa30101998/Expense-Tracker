@@ -11,6 +11,8 @@ import {
   verifiedApiOrigin,
   verifyApiHealth,
   verifyReleaseProjects,
+  verifyWebDeployment,
+  webAliasDeploymentId,
   webBuildOutput,
 } from './config/release.js';
 
@@ -122,7 +124,36 @@ async function main() {
     );
     return;
   }
-  throw new Error('Expected verify-projects, prepare-api, verify-api or prepare-web');
+  if (command === 'verify-web') {
+    if (!config.VERCEL_TOKEN) throw new Error('Missing deployment verification credentials');
+    const host = new URL(config.WEB_ORIGIN).hostname;
+    async function metadata(path: string): Promise<unknown> {
+      const response = await fetch(`https://api.vercel.com${path}?teamId=${config.VERCEL_ORG_ID}`, {
+        headers: { Authorization: `Bearer ${config.VERCEL_TOKEN}` },
+        redirect: 'error',
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) throw new Error('Web deployment metadata unavailable');
+      return response.json();
+    }
+    const deploymentId = webAliasDeploymentId(config, await metadata(`/v4/aliases/${host}`));
+    verifyWebDeployment(config, await metadata(`/v13/deployments/${deploymentId}`), deploymentId);
+    const home = await fetch(config.WEB_ORIGIN, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!home.ok || !home.headers.get('content-type')?.includes('text/html'))
+      throw new Error('Web smoke check failed');
+    await verifyApiHealth(config.WEB_ORIGIN);
+    const ledger = await fetch(`${config.WEB_ORIGIN}/api/v1/ledger`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (ledger.status !== 401 || !ledger.headers.get('content-type')?.includes('application/json'))
+      throw new Error('API authorization smoke check failed');
+    return;
+  }
+  throw new Error('Unsupported release operation');
 }
 
 await main().catch((error: unknown) => {

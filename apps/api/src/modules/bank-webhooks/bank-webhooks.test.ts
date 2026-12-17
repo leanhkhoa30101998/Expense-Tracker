@@ -26,6 +26,19 @@ let ledgerId: string;
 let walletId: string;
 let categoryId: string;
 
+function connectionConfig() {
+  return JSON.stringify({
+    id: 'trial',
+    bank: fixture.gateway,
+    accountNumber,
+    secret,
+    actorId,
+    ledgerId,
+    walletId,
+    categoryId,
+  });
+}
+
 beforeEach(async () => {
   await resetDatabase(db, url);
   const bootstrap = createTestApp(db);
@@ -46,16 +59,7 @@ beforeEach(async () => {
   categoryId = (await db.category.findFirstOrThrow({ where: { ledgerId, type: 'EXPENSE' } })).id;
   app = createTestApp(db, {
     config: testConfig({
-      SEPAY_LOCAL_CONNECTION: JSON.stringify({
-        id: 'trial',
-        bank: fixture.gateway,
-        accountNumber,
-        secret,
-        actorId,
-        ledgerId,
-        walletId,
-        categoryId,
-      }),
+      SEPAY_LOCAL_CONNECTION: connectionConfig(),
     }),
   });
 });
@@ -84,6 +88,32 @@ function deliver(payload = fixture, signingKey = secret, age = 0) {
     payload: raw,
   });
 }
+
+it('enables the separately configured webhook in UAT with production runtime', async () => {
+  await app.close();
+  app = createTestApp(db, {
+    config: testConfig({
+      NODE_ENV: 'production',
+      APP_ENV: 'uat',
+      SEPAY_UAT_CONNECTION: connectionConfig(),
+    }),
+  });
+  expect((await deliver()).statusCode).toBe(201);
+  expect(await db.transaction.count()).toBe(1);
+});
+
+it('keeps the pilot route disabled in production', async () => {
+  await app.close();
+  app = createTestApp(db, {
+    config: testConfig({
+      NODE_ENV: 'production',
+      SEPAY_LOCAL_CONNECTION: connectionConfig(),
+      SEPAY_UAT_CONNECTION: connectionConfig(),
+    }),
+  });
+  expect((await deliver()).statusCode).toBe(404);
+  expect(await db.transaction.count()).toBe(0);
+});
 
 it('records simultaneous and repeated webhook deliveries just once', async () => {
   const results = await Promise.all([deliver(), deliver()]);

@@ -1,0 +1,129 @@
+name: UAT API and web release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: uat-release
+  cancel-in-progress: false
+
+jobs:
+  uat:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: uat
+    env:
+      RELEASE_TARGET: uat
+      RELEASE_SHA: ${{ github.sha }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_API_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
+      VERCEL_WEB_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
+      WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
+      PRODUCTION_API_PROJECT_ID: ${{ vars.PRODUCTION_API_PROJECT_ID }}
+      PRODUCTION_WEB_PROJECT_ID: ${{ vars.PRODUCTION_WEB_PROJECT_ID }}
+      PRODUCTION_WEB_ORIGIN: ${{ vars.PRODUCTION_WEB_ORIGIN }}
+      VERCEL_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Require UAT to be enabled and CI to have passed for this SHA
+        env:
+          UAT_ENABLED: ${{ vars.UAT_ENABLED }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$UAT_ENABLED" != true ]]; then
+            echo '::error::Set UAT_ENABLED=true after configuring isolated UAT resources.'
+            exit 1
+          fi
+          status=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&status=completed&per_page=1" --jq '.workflow_runs[0].conclusion // ""')
+          if [[ "$status" != success ]]; then
+            echo '::error::The candidate SHA does not have a successful main CI run.'
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verify real project ownership and literal web domain before release
+        run: pnpm exec tsx apps/api/src/release.ts verify-projects
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Prepare API build without secrets or environment pull
+        run: pnpm exec tsx apps/api/src/release.ts prepare-api
+      - name: Build self-contained API from immutable release SHA
+        run: pnpm dlx vercel@65.0.0 build --prod --standalone
+      - name: Check packaged API and pin Singapore region before migration
+        run: node scripts/check-serverless-build.mjs
+      - name: Verify live UAT Neon identity and migrate this release schema
+        run: pnpm --filter api db:deploy
+        env:
+          MIGRATION_TARGET: uat
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_PRODUCTION_PROJECT_ID: ${{ vars.NEON_PRODUCTION_PROJECT_ID }}
+          NEON_BRANCH_ID: ${{ vars.NEON_BRANCH_ID }}
+          NEON_ENDPOINT_ID: ${{ vars.NEON_ENDPOINT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+      # --env NAME reads process.env inside the CLI; secret values never enter arguments.
+      - name: Deploy prebuilt API after successful migration
+        run: |
+          runtime_args=()
+          if [[ -n "$SEPAY_UAT_CONNECTION" ]]; then
+            runtime_args+=(--env SEPAY_UAT_CONNECTION)
+          fi
+          pnpm dlx vercel@65.0.0 deploy --prebuilt --prod --yes --json --regions sin1 \
+            --env DATABASE_URL --env JWT_SECRET --env GOOGLE_CLIENT_IDS --env WEB_ORIGIN \
+            --env NODE_ENV --env APP_ENV "${runtime_args[@]}" \
+            --meta "releaseSha=$GITHUB_SHA" --meta releaseComponent=api \
+            > node_modules/release-api-url.txt
+        env:
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          GOOGLE_CLIENT_IDS: ${{ vars.GOOGLE_CLIENT_IDS }}
+          NODE_ENV: production
+          APP_ENV: uat
+          SEPAY_UAT_CONNECTION: ${{ secrets.SEPAY_UAT_CONNECTION }}
+      - name: Read immutable API deployment URL
+        run: pnpm exec tsx apps/api/src/release.ts read-api-output
+      - name: Verify API deployment project, state and immutable SHA
+        run: pnpm exec tsx apps/api/src/release.ts verify-api
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Build frontend only without database or deployment credentials
+        run: pnpm --filter @expense-tracker/shared build && pnpm --filter web build
+        env:
+          VITE_API_URL: ${{ vars.WEB_ORIGIN }}/api/v1
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+      - name: Package static web with verified API rewrite and SPA fallback
+        run: pnpm exec tsx apps/api/src/release.ts prepare-web
+      - name: Publish prebuilt web for same immutable SHA
+        run: >-
+          pnpm dlx vercel@65.0.0 deploy --prebuilt --prod --yes --json
+          --meta releaseSha=${{ github.sha }} --meta releaseComponent=web
+        env:
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: UAT deployment and smoke checks passed
+        run: pnpm exec tsx apps/api/src/release.ts verify-web
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Record UAT candidate
+        run: |
+          {
+            echo '### UAT candidate'
+            printf '%s\n' "- Commit: $GITHUB_SHA" "- Web: $WEB_ORIGIN"
+            echo '- Complete UAT acceptance before approving production release.'
+          } >> "$GITHUB_STEP_SUMMARY"

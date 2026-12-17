@@ -462,6 +462,13 @@ Chạy `pnpm --filter api db:migrate:test` với PostgreSQL test riêng, sau đ�
 Bộ test tự tạo tài khoản và sổ thử, ký payload mẫu và gọi `POST /api/v1/webhooks/sepay/trial`.
 Không cần tài khoản SePay hoặc cấu hình thông tin ngân hàng thật để chạy test này.
 
+### UAT toàn dự án
+
+- [ ] **Nghiệm thu pipeline UAT → PROD.** PR từ SHA PROD gần nhất, merge bản đã review vào
+  `main`, deploy cùng SHA lên UAT, duyệt UAT rồi phát hành chính SHA đã duyệt. Tách Vercel,
+  Neon và secrets giữa hai môi trường. Nghiệm thu PROD sau smoke test API/web. Xem
+  [cấu hình và quy trình](docs/DEPLOY.md#luồng-phát-triển-uat-và-prod).
+
 ### 10.1 Nghiệm thu tổng thể sau khi hoàn tất các nhóm công việc
 - [ ] **A.1** Đối chiếu và cập nhật bằng chứng 5.5: production Google login/ghi đọc thật, PR preview API/DB riêng, guard migration, phạm vi token và tài khoản không gắn phương thức thanh toán. Đã có xác nhận cài/mở PWA Android và iOS ở 5.1; không yêu cầu nghiệm thu lại phần đó nếu không có thay đổi ảnh hưởng.
 - [ ] **A.2** Hoàn tất 5.6: backup mã hoá đầu tiên và restore local thành công, gồm dữ liệu sổ chung. Backup/restore local phục vụ migration 8.1 phải làm trước migration, không đợi tới bước này.

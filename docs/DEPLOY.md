@@ -1,5 +1,56 @@
 # Triển khai v1.0 — Vercel Hobby và Neon Free
 
+## Luồng phát triển, UAT và PROD
+
+1. Lấy SHA từ lần release PROD đã nghiệm thu gần nhất. Tạo branch tính năng từ SHA đó và mở PR
+   vào `main`. `main` chứa mã đã review và có thể đi trước bản đang chạy trên PROD.
+2. Sau khi CI và review đạt, merge PR. Chạy workflow [UAT](../.github/workflows/uat.yml) từ
+   `main`. Ghi lại SHA, run ID và URL UAT từ GitHub Actions.
+3. Nghiệm thu trên URL UAT. Xác nhận commit đang được kiểm thử trước khi ghi kết quả vào PR
+   hoặc phiếu release. UAT là môi trường dùng chung, nên tránh deploy ứng viên khác trong
+   lúc đang nghiệm thu.
+4. Chạy workflow [Production API and web release](../.github/workflows/api-migrate.yml) từ
+   `main`, nhập `release_sha`, `uat_run_id` và xác nhận `uat_accepted` khi đã duyệt checklist.
+   Cổng phát hành kiểm tra workflow UAT, bước smoke test, SHA và lịch sử `main` trước khi job
+   deploy được cấp secrets PROD. Nếu tính năng thay đổi sau nghiệm thu, chạy UAT lại với SHA mới.
+5. Sau smoke test tự động, nghiệm thu trên PROD và ghi kết quả cùng SHA vào phiếu release.
+   Kiểm tra đăng nhập, dữ liệu cũ, ghi và tải lại bản ghi thử được phép. Với tính năng có cờ
+   bật riêng, chỉ thử chức năng thật trong phạm vi đã bật. Dùng SHA đã nghiệm thu này làm
+   điểm bắt đầu cho nhánh tính năng tiếp theo.
+
+### Cấu hình môi trường UAT
+
+| Nơi cấu hình | Thiết lập |
+| --- | --- |
+| Vercel | Hai project riêng cho API và web UAT. Web có hostname cố định chứa rewrite đến deployment API UAT của cùng ứng viên. Tắt auto-deploy từ Git cho các project do Actions quản lý để lần push không đổi bản đang nghiệm thu. |
+| Neon | Project ngoài PROD và branch có tên `uat` riêng, khởi tạo từ DB trống hoặc dữ liệu giả. Dùng pooled URL cho runtime và direct URL cho migration. |
+| GitHub | Environment `uat`, chỉ nhận deploy từ `main`. Environment `api-production` tiếp tục giữ secrets PROD. Khi gói GitHub hỗ trợ, có thể thêm reviewer cho environment PROD để yêu cầu người duyệt độc lập. |
+| Google OAuth | Khai báo origin web UAT và dùng client ID đã cấu hình cho UAT. |
+
+Trong environment `uat`, đặt variables `VERCEL_ORG_ID`, `VERCEL_API_PROJECT_ID`,
+`VERCEL_WEB_PROJECT_ID`, `WEB_ORIGIN`, `GOOGLE_CLIENT_IDS`, `VITE_GOOGLE_CLIENT_ID`,
+`NEON_PROJECT_ID`, `NEON_BRANCH_ID` và `NEON_ENDPOINT_ID`. Đặt secrets `VERCEL_TOKEN`,
+`DATABASE_URL`, `DIRECT_URL`, `NEON_API_KEY` và `JWT_SECRET` dành riêng cho UAT.
+
+Khai báo repository variables `PRODUCTION_API_PROJECT_ID`, `PRODUCTION_WEB_PROJECT_ID`,
+`PRODUCTION_WEB_ORIGIN` và `NEON_PRODUCTION_PROJECT_ID` để guard từ chối nhầm đích.
+Đặt `UAT_ENABLED=true` sau khi các giá trị match đúng tài nguyên và đã kiểm tra quyền token.
+
+### Checklist UAT và khôi phục PROD
+
+- Xác nhận homepage, API health qua rewrite và API sổ trả 401 khi chưa đăng nhập.
+- Đăng nhập Google bằng tài khoản thử, tạo khoản chi, tải lại, đối chiếu ví, sổ và báo cáo.
+- Kiểm tra chức năng của PR trên dữ liệu UAT. Muốn thử webhook SePay, đặt secret tùy chọn
+  `SEPAY_UAT_CONNECTION` theo cấu trúc JSON trong [.env.example](../.env.example), dùng đúng
+  user, sổ, ví và danh mục UAT cùng secret HMAC riêng. Cấu hình đích webhook là hostname web UAT
+  cố định cộng `/api/v1/webhooks/sepay/<connectionId>`. Rewrite chuyển request đến API UAT.
+  Workflow UAT bật route này khi có secret;
+  pipeline PROD không truyền cấu hình thử nghiệm.
+- Ghi lại deployment web và API PROD đang phục vụ trước khi phát hành. Nếu smoke hoặc nghiệm
+  thu PROD không đạt, đưa cặp deployment trước trở lại phục vụ sau khi kiểm tra tương thích
+  schema. Dùng migration tương thích ngược để bản cũ vẫn đọc/ghi được trong lúc khôi phục.
+  Xử lý migration đã áp bằng bản sửa tiến tới nếu cần.
+
 Trạng thái task 5.5 ngày 14/12/2026: đã provision hai Neon Free và bốn Vercel Hobby projects,
 main-only GitHub environments/public vars, năm encrypted secrets, policy được chủ dự án cho phép,
 hai static preview bootstrap và truy vấn readonly PrismaNeon pooled thực. Chưa nghiệm thu ứng dụng

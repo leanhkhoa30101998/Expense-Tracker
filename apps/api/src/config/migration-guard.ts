@@ -49,6 +49,12 @@ export async function authorizeMigration(config: MigrationEnv, request: typeof f
     }
   }
   try {
+    if (
+      config.MIGRATION_TARGET === 'uat' &&
+      (!config.NEON_PRODUCTION_PROJECT_ID ||
+        config.NEON_PRODUCTION_PROJECT_ID === config.NEON_PROJECT_ID)
+    )
+      refuse();
     const base = `https://console.neon.tech/api/v2/projects/${config.NEON_PROJECT_ID}`;
     const { branch } = branchSchema.parse(
       await json(`${base}/branches/${config.NEON_BRANCH_ID}`, config.NEON_API_KEY),
@@ -67,6 +73,8 @@ export async function authorizeMigration(config: MigrationEnv, request: typeof f
 
     if (config.MIGRATION_TARGET === 'production') {
       if (config.PR_NUMBER || branch.name !== 'main' || !branch.default) refuse();
+    } else if (config.MIGRATION_TARGET === 'uat') {
+      if (config.PR_NUMBER || branch.name !== 'uat' || branch.default) refuse();
     } else {
       if (
         !config.PR_NUMBER ||

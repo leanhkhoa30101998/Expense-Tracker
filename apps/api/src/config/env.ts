@@ -43,6 +43,35 @@ const googleClientIdsSchema = z
       .max(10),
   );
 
+const bankConnectionSchema = z
+  .string()
+  .transform((value, ctx): unknown => {
+    try {
+      return JSON.parse(value);
+    } catch {
+      ctx.addIssue({ code: 'custom', message: 'Expected a JSON object' });
+      return z.NEVER;
+    }
+  })
+  .pipe(
+    z.strictObject({
+      id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
+      bank: z
+        .string()
+        .trim()
+        .min(1)
+        .max(100)
+        .transform((value) => value.toUpperCase()),
+      accountNumber: z.string().min(1).max(128),
+      secret: z.string().min(32).max(500),
+      actorId: z.string().min(1).max(128),
+      ledgerId: z.string().min(1).max(128),
+      walletId: z.string().min(1).max(128),
+      categoryId: z.string().min(1).max(128),
+    }),
+  )
+  .optional();
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -66,34 +95,9 @@ const envSchema = z
     JWT_SECRET: z.string().min(32),
     // Comma-separated Google OAuth client IDs (web/iOS/Android) accepted as ID token audience.
     GOOGLE_CLIENT_IDS: googleClientIdsSchema,
-    SEPAY_LOCAL_CONNECTION: z
-      .string()
-      .transform((value, ctx): unknown => {
-        try {
-          return JSON.parse(value);
-        } catch {
-          ctx.addIssue({ code: 'custom', message: 'Expected a JSON object' });
-          return z.NEVER;
-        }
-      })
-      .pipe(
-        z.strictObject({
-          id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
-          bank: z
-            .string()
-            .trim()
-            .min(1)
-            .max(100)
-            .transform((value) => value.toUpperCase()),
-          accountNumber: z.string().min(1).max(128),
-          secret: z.string().min(32).max(500),
-          actorId: z.string().min(1).max(128),
-          ledgerId: z.string().min(1).max(128),
-          walletId: z.string().min(1).max(128),
-          categoryId: z.string().min(1).max(128),
-        }),
-      )
-      .optional(),
+    APP_ENV: z.literal('uat').optional(),
+    SEPAY_LOCAL_CONNECTION: bankConnectionSchema,
+    SEPAY_UAT_CONNECTION: bankConnectionSchema,
   })
   .refine((value) => value.NODE_ENV !== 'production' || value.GOOGLE_CLIENT_IDS.length > 0, {
     path: ['GOOGLE_CLIENT_IDS'],
@@ -123,11 +127,15 @@ export function readEnv(environment: Record<string, string | undefined> = proces
 export type Env = ReturnType<typeof readEnv>;
 
 const migrationEnvSchema = z.object({
-  MIGRATION_TARGET: z.enum(['production', 'preview']),
+  MIGRATION_TARGET: z.enum(['production', 'preview', 'uat']),
   DATABASE_URL: databaseUrlSchema,
   DIRECT_URL: databaseUrlSchema,
   NEON_API_KEY: z.string().min(1),
   NEON_PROJECT_ID: z.string().regex(/^[a-z0-9-]+$/),
+  NEON_PRODUCTION_PROJECT_ID: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
   NEON_BRANCH_ID: z.string().regex(/^br-[a-z0-9-]+$/),
   NEON_ENDPOINT_ID: z.string().regex(/^ep-[a-z0-9-]+$/),
   PR_NUMBER: z.preprocess(
@@ -156,11 +164,20 @@ export function readMigrationEnv(environment: Record<string, string | undefined>
 export type MigrationEnv = ReturnType<typeof readMigrationEnv>;
 
 const releaseEnvSchema = z.object({
-  RELEASE_TARGET: z.literal('production'),
+  RELEASE_TARGET: z.enum(['production', 'uat']),
   RELEASE_SHA: z.string().regex(/^[a-f0-9]{40}$/),
   VERCEL_ORG_ID: z.string().regex(/^(team_|user_)[A-Za-z0-9]+$/),
   VERCEL_API_PROJECT_ID: z.string().regex(/^prj_[A-Za-z0-9]+$/),
   VERCEL_WEB_PROJECT_ID: z.string().regex(/^prj_[A-Za-z0-9]+$/),
+  PRODUCTION_API_PROJECT_ID: z
+    .string()
+    .regex(/^prj_[A-Za-z0-9]+$/)
+    .optional(),
+  PRODUCTION_WEB_PROJECT_ID: z
+    .string()
+    .regex(/^prj_[A-Za-z0-9]+$/)
+    .optional(),
+  PRODUCTION_WEB_ORIGIN: webOriginSchema.optional(),
   WEB_ORIGIN: webOriginSchema.refine((value) => {
     const url = new URL(value);
     return url.protocol === 'https:' && /^[a-z0-9-]+\.vercel\.app$/.test(url.hostname);
@@ -176,6 +193,22 @@ export function readReleaseEnv(environment: Record<string, string | undefined> =
   }
   if (result.data.VERCEL_API_PROJECT_ID === result.data.VERCEL_WEB_PROJECT_ID) {
     throw new ConfigurationError(['VERCEL_API_PROJECT_ID', 'VERCEL_WEB_PROJECT_ID']);
+  }
+  const config = result.data;
+  if (config.RELEASE_TARGET === 'uat') {
+    const { PRODUCTION_API_PROJECT_ID, PRODUCTION_WEB_PROJECT_ID, PRODUCTION_WEB_ORIGIN } = config;
+    const productionIds = [PRODUCTION_API_PROJECT_ID, PRODUCTION_WEB_PROJECT_ID];
+    if (
+      !PRODUCTION_API_PROJECT_ID ||
+      !PRODUCTION_WEB_PROJECT_ID ||
+      !PRODUCTION_WEB_ORIGIN ||
+      PRODUCTION_API_PROJECT_ID === PRODUCTION_WEB_PROJECT_ID ||
+      productionIds.includes(config.VERCEL_API_PROJECT_ID) ||
+      productionIds.includes(config.VERCEL_WEB_PROJECT_ID) ||
+      PRODUCTION_WEB_ORIGIN === config.WEB_ORIGIN
+    ) {
+      throw new ConfigurationError(['UAT and production Vercel resources']);
+    }
   }
   return result.data;
 }

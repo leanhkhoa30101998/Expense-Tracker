@@ -72,6 +72,35 @@ export function verifiedApiOrigin(config: ReleaseEnv, metadata: unknown) {
   return origin;
 }
 
+export function webAliasDeploymentId(config: ReleaseEnv, metadata: unknown) {
+  const alias = z
+    .object({
+      alias: z.string(),
+      projectId: z.string(),
+      deploymentId: z.string().regex(/^dpl_[a-zA-Z0-9]+$/),
+    })
+    .parse(metadata);
+  if (
+    alias.alias !== new URL(config.WEB_ORIGIN).hostname ||
+    alias.projectId !== config.VERCEL_WEB_PROJECT_ID
+  )
+    throw new Error('Web alias does not belong to the release project.');
+  return alias.deploymentId;
+}
+
+export function verifyWebDeployment(config: ReleaseEnv, metadata: unknown, deploymentId: string) {
+  const deployment = deploymentSchema
+    .extend({ meta: z.object({ releaseSha: z.string(), releaseComponent: z.literal('web') }) })
+    .parse(metadata);
+  if (
+    deployment.id !== deploymentId ||
+    deployment.projectId !== config.VERCEL_WEB_PROJECT_ID ||
+    deployment.meta.releaseSha !== config.RELEASE_SHA
+  ) {
+    throw new Error('Web alias does not point at the expected project and candidate SHA.');
+  }
+}
+
 /** Build Output API routes preserve /api/v1 paths before the SPA fallback. */
 export function webBuildOutput(apiOrigin: string) {
   const url = new URL(apiOrigin);
@@ -100,6 +129,7 @@ export function assertNoBuildSecrets(environment: Record<string, string | undefi
     'NEON_API_KEY',
     'JWT_SECRET',
     'VERCEL_TOKEN',
+    'SEPAY_UAT_CONNECTION',
   ];
   if (forbidden.some((key) => environment[key])) {
     throw new Error('Refusing build with database, authentication or deployment secrets.');

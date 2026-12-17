@@ -9,6 +9,8 @@ import {
   verifiedApiOrigin,
   verifyApiHealth,
   verifyReleaseProjects,
+  verifyWebDeployment,
+  webAliasDeploymentId,
   webBuildOutput,
 } from './release.js';
 
@@ -31,6 +33,70 @@ const metadata = {
 };
 
 describe('production release guards and routing', () => {
+  it('requires accepted evidence for the exact UAT candidate before production credentials', () => {
+    const uat = readFileSync(
+      new URL('../../../../.github/workflows/uat.yml', import.meta.url),
+      'utf8',
+    );
+    const production = readFileSync(
+      new URL('../../../../.github/workflows/api-migrate.yml', import.meta.url),
+      'utf8',
+    );
+    expect(uat).toContain('environment: uat');
+    expect(uat).toContain('MIGRATION_TARGET: uat');
+    expect(uat).toContain('head_sha=$GITHUB_SHA');
+    expect(uat).toContain('UAT deployment and smoke checks passed');
+    expect(production).toContain('[[ "$UAT_ACCEPTED" == true');
+    expect(production).toContain('actions/workflows/uat.yml');
+    expect(production).toContain('.head_sha == $sha');
+    expect(production).toContain('.name == "UAT deployment and smoke checks passed"');
+    expect(production).toMatch(/release:\s+needs: authorize[\s\S]*?environment: api-production/);
+  });
+
+  it('requires UAT projects and hostname to be separate from production', () => {
+    const uat = {
+      ...base,
+      RELEASE_TARGET: 'uat',
+      PRODUCTION_API_PROJECT_ID: 'prj_ProdApi',
+      PRODUCTION_WEB_PROJECT_ID: 'prj_ProdWeb',
+      PRODUCTION_WEB_ORIGIN: 'https://production-web.vercel.app',
+    };
+    expect(readReleaseEnv(uat).RELEASE_TARGET).toBe('uat');
+    expect(() => readReleaseEnv({ ...uat, VERCEL_API_PROJECT_ID: 'prj_ProdWeb' })).toThrow();
+    expect(() => readReleaseEnv({ ...uat, VERCEL_WEB_PROJECT_ID: 'prj_ProdApi' })).toThrow();
+    expect(() => readReleaseEnv({ ...uat, WEB_ORIGIN: uat.PRODUCTION_WEB_ORIGIN })).toThrow();
+    expect(() => readReleaseEnv({ ...uat, PRODUCTION_WEB_ORIGIN: undefined })).toThrow();
+  });
+
+  it('requires a ready web deployment for the expected project and commit', () => {
+    const config = readReleaseEnv(base);
+    const web = {
+      ...metadata,
+      projectId: config.VERCEL_WEB_PROJECT_ID,
+      meta: { releaseSha: config.RELEASE_SHA, releaseComponent: 'web' },
+    };
+    const alias = {
+      alias: new URL(base.WEB_ORIGIN).hostname,
+      projectId: config.VERCEL_WEB_PROJECT_ID,
+      deploymentId: web.id,
+    };
+    const id = webAliasDeploymentId(config, alias);
+    expect(() => webAliasDeploymentId(config, { ...alias, projectId: 'prj_Other' })).toThrow();
+    expect(() => webAliasDeploymentId(config, { ...alias, alias: 'another.vercel.app' })).toThrow();
+    expect(() => webAliasDeploymentId(config, { ...alias, deploymentId: '../invalid' })).toThrow();
+    expect(() => verifyWebDeployment(config, web, id)).not.toThrow();
+    expect(() => verifyWebDeployment(config, { ...web, id: 'dpl_Other' }, id)).toThrow();
+    expect(() => verifyWebDeployment(config, { ...web, projectId: 'prj_Other' }, id)).toThrow();
+    expect(() => verifyWebDeployment(config, { ...web, readyState: 'ERROR' }, id)).toThrow();
+    expect(() =>
+      verifyWebDeployment(
+        config,
+        { ...web, meta: { ...web.meta, releaseSha: 'b'.repeat(40) } },
+        id,
+      ),
+    ).toThrow();
+  });
+
   it('requires both live projects in the intended org and the verified web project domain', () => {
     const config = readReleaseEnv(base);
     const api = {
@@ -176,7 +242,7 @@ describe('production release guards and routing', () => {
       expect(index).toBeGreaterThan(previous);
       previous = index;
     }
-    expect(workflow).toContain('ref: ${{ github.sha }}');
+    expect(workflow).toContain('ref: ${{ needs.authorize.outputs.sha }}');
     expect(workflow).toContain('group: production-release');
     expect(workflow).not.toContain('pull_request:');
     expect(workflow).not.toContain('vercel pull');

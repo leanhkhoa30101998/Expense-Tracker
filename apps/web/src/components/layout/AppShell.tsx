@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type MouseEvent } from 'react';
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { Plus, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { vi } from '@/lib/i18n/vi';
+import { searchVi, vi } from '@/lib/i18n/vi';
 import { BottomNav } from './BottomNav';
 import { NavRail } from './NavRail';
 import { Sidebar } from './Sidebar';
@@ -50,7 +50,9 @@ export function AppShell() {
           ? vi.reports
           : path === '/settings'
             ? vi.settings
-            : vi.home;
+            : path === '/search'
+              ? searchVi.title
+              : vi.home;
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">

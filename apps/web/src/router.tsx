@@ -13,6 +13,7 @@ import { AuthSessionBoundary } from '@/features/auth/AuthSessionBoundary';
 import { safeReturnTo } from '@/features/auth/return-to';
 import { Journal } from '@/routes/Journal';
 import { Reports } from '@/routes/Reports';
+import { SearchTransactions } from '@/routes/SearchTransactions';
 import { vi } from '@/lib/i18n/vi';
 
 const rootRoute = createRootRoute({
@@ -79,8 +80,20 @@ const categoriesRoute = createRoute({
   path: '/categories',
   component: Categories,
 });
+const searchRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/search',
+  component: SearchTransactions,
+});
 export const routeTree = rootRoute.addChildren([
-  appRoute.addChildren([indexRoute, walletsRoute, reportsRoute, settingsRoute, categoriesRoute]),
+  appRoute.addChildren([
+    indexRoute,
+    walletsRoute,
+    reportsRoute,
+    settingsRoute,
+    categoriesRoute,
+    searchRoute,
+  ]),
   publicRoute.addChildren([loginRoute, acceptInvitationRoute]),
 ]);
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

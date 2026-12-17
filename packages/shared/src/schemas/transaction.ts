@@ -29,6 +29,12 @@ export const updateTransactionSchema = z
   .strictObject(fields)
   .partial()
   .refine(hasChanges, 'Cần ít nhất một thay đổi.');
+export const transactionNoteSearchSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(500)
+  .refine((value) => !value.includes('\0'), 'Nội dung tìm kiếm không hợp lệ.');
 export const transactionQuerySchema = z
   .strictObject({
     from: dateOnlySchema.optional(),
@@ -37,6 +43,7 @@ export const transactionQuerySchema = z
     categoryId: idSchema.optional(),
     createdById: idSchema.optional(),
     type: txTypeSchema.optional(),
+    q: transactionNoteSearchSchema.optional(),
     cursor: cursorSchema.optional(),
     limit: pageLimitSchema,
   })

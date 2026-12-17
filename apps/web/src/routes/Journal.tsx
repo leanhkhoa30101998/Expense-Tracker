@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { BookOpen, CalendarDays, LoaderCircle } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { BookOpen, CalendarDays, LoaderCircle, Search } from 'lucide-react';
 import { OverviewPanel } from '@/components/OverviewPanel';
 import { DayTransactions } from '@/components/DayTransactions';
 import { AsyncState } from '@/components/AsyncState';
@@ -11,7 +12,7 @@ import { useMe } from '@/features/auth/api';
 import { useCalendar } from '@/features/stats/api';
 import { useToday } from '@/platform/today';
 import { useLedgerContext } from '@/features/ledger/context';
-import { ledgerVi, vi } from '@/lib/i18n/vi';
+import { ledgerVi, searchVi, vi } from '@/lib/i18n/vi';
 
 export function Journal() {
   const { data: user } = useMe();
@@ -50,6 +51,12 @@ export function Journal() {
           <div className="panel-heading">
             <CalendarDays aria-hidden="true" size={20} />
             <h2>{vi.yourCalendar}</h2>
+            <Button asChild variant="ghost" className="ml-auto min-h-11">
+              <Link to="/search">
+                <Search aria-hidden="true" size={18} />
+                {searchVi.open}
+              </Link>
+            </Button>
           </div>
           <div className="calendar-feedback" aria-live="polite">
             {query.isFetching && (

@@ -433,3 +433,16 @@ export const exportVi = {
   saving: 'Đang xuất CSV…',
   save: 'Tải tệp CSV',
 };
+
+export const searchVi = {
+  open: 'Tìm ghi chú',
+  title: 'Tìm ghi chú giao dịch',
+  input: 'Nội dung ghi chú',
+  search: 'Tìm kiếm',
+  invalid: 'Nhập từ 1 đến 500 ký tự hợp lệ.',
+  searching: 'Đang tìm giao dịch…',
+  empty: 'Không tìm thấy giao dịch',
+  loaded: (count: number) => `Đã tải ${count} giao dịch.`,
+  failed: 'Chưa thể tìm giao dịch.',
+  more: 'Tải thêm',
+};

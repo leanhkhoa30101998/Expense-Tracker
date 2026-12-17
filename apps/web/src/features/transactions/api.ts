@@ -42,6 +42,25 @@ function useInvalidateLedger() {
       ),
     );
 }
+export function useTransactionSearch(phrase: string) {
+  const scope = useFinancialScope();
+  return useInfiniteQuery({
+    queryKey: scope.key(['transactions', 'search', phrase]),
+    enabled: phrase.length > 0,
+    gcTime: 0,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) => {
+      const query = new URLSearchParams({ q: phrase, limit: '25' });
+      if (pageParam) query.set('cursor', pageParam);
+      return scope.request(`/transactions?${query.toString()}`, {
+        signal,
+        schema: transactionsResponseSchema,
+        notify: false,
+      });
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
 export function useUpdateTransaction() {
   const scope = useFinancialScope();
   const invalidate = useInvalidateLedger();

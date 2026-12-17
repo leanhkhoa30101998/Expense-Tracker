@@ -154,7 +154,7 @@ expense-tracker/
    └─ src/
       ├─ main.tsx, router.tsx      # React entrypoint, code-based TanStack routes
       ├─ platform/                # types, index chọn web adapter; auth-coordinator, google-sign-in, viewport, today, keyboard
-      ├─ routes/                  # /login, /, /wallets, /reports, /settings, /categories
+      ├─ routes/                  # /login, /, /wallets, /reports, /settings, /categories, /search
       ├─ components/ui/           # shadcn
       ├─ components/layout/       # AppShell, BottomNav, NavRail, Sidebar, ResponsiveSheet, ThemeProvider
       ├─ components/              # CalendarMonth, MonthTotalsBar, DayTransactions, EditTransaction, TransactionForm, CategorySheet, category-icons, CategoryGrid, AmountInput, WalletSheet, WalletList, TransferForm, ReportChart, report-model, OverviewPanel, PwaStatus
@@ -337,7 +337,7 @@ Mọi route trừ `/health` và `/auth/*` yêu cầu đăng nhập. Route tài c
 | GET / POST | `/categories?type=EXPENSE` | 200: `{ categories }` đang hoạt động, lọc type tuỳ chọn / 201: danh mục vừa tạo |
 | PATCH / DELETE | `/categories/:id` | 200: danh mục sau sửa / 204: ẩn, kể cả xoá lặp lại |
 | PUT | `/categories/order` | `[{ id, sortOrder }]`, cập nhật nguyên tử một phần danh sách; 204 |
-| GET | `/transactions?from&to&walletId&categoryId&type&cursor&limit` | 200: `{ transactions, nextCursor }`, phân trang cursor |
+| GET | `/transactions?from&to&walletId&categoryId&createdById&type&q&cursor&limit` | 200: `{ transactions, nextCursor }`, phân trang cursor |
 | POST / PATCH / DELETE | `/transactions`, `/transactions/:id` | 201: tạo (bắt buộc `Idempotency-Key`) / 200: sửa / 204: xoá mềm, kể cả xoá lặp |
 | GET / POST / DELETE | `/transfers`, `/transfers/:id` | 200: `{ transfers, nextCursor }` lịch sử / 201: tạo (bắt buộc `Idempotency-Key`) / 204: huỷ mềm, kể cả huỷ lặp |
 | GET | `/stats/calendar?month=2026-12` | `{ days: [{ date, expense, income }], totals: { expense, income } }` |
@@ -355,7 +355,7 @@ Lỗi thống nhất: `{ "error": { "code": "VALIDATION_ERROR", "message": "..."
 Contract dùng chung được khai báo tại `packages/shared/src/schemas/`:
 - Write payload là strict object, không nhận `ownerId`, `archivedAt`, `deletedAt` hoặc field nội bộ. POST ví mặc định `currency = VND`, `initialBalance = "0"`; PATCH chỉ giữ field được gửi, không áp dụng các default của POST và từ chối patch rỗng.
 - Tiền JSON là chuỗi số nguyên chuẩn: không dấu `+`, số 0 ở đầu, khoảng trắng, dấu phân nhóm/thập phân hoặc `-0`. Amount ghi DB phải > 0 và ≤ `9223372036854775807`; initialBalance trong signed BIGINT. Số dư/tổng hợp trả về có thể vượt giới hạn một cột BIGINT nên dùng schema chuỗi số nguyên không giới hạn 64 bit.
-- Ngày là `YYYY-MM-DD` thực, năm `0001`–`9999`; tháng lịch là `YYYY-MM`. Timestamp tạo/sửa/ẩn/xoá là ISO UTC (hoặc null cho flag chưa có). Bộ lọc `from`/`to` bao gồm hai đầu; phân trang mặc định 50, tối đa 100. Report query `year`/`month` từ HTTP được parse sang số, bỏ month là cả năm. `q` thuộc v1.1, chưa nhận ở schema v1.0.
+- Ngày là `YYYY-MM-DD` thực, năm `0001`–`9999`; tháng lịch là `YYYY-MM`. Timestamp tạo/sửa/ẩn/xoá là ISO UTC (hoặc null cho flag chưa có). Bộ lọc `from`/`to` bao gồm hai đầu; phân trang mặc định 50, tối đa 100. Report query `year`/`month` từ HTTP được parse sang số, bỏ month là cả năm. Tham số tùy chọn `q` tìm một đoạn nguyên văn trong ghi chú, không phân biệt hoa thường, bỏ khoảng trắng đầu/cuối (1–500 ký tự). Bộ lọc chỉ áp dụng cho giao dịch chưa xoá trong sổ đang hoạt động.
 - Danh sách ví trả `{ wallets, total }`; giao dịch trả `{ transactions, nextCursor }`; chuyển tiền trả `{ transfers, nextCursor }`. Giao dịch chứa `wallet` và `category`, chuyển tiền chứa `fromWallet`/`toWallet` để giữ thông tin tham chiếu đã ẩn trong lịch sử; DTO không lộ ownerId, Google/Apple ID hoặc refresh token hash.
 - Ví sắp xếp theo `sortOrder`, `createdAt`, `id` tăng dần; danh sách rỗng trả `wallets: []`, `total: "0"`. Tạo/sửa trùng tên ví cùng người dùng trả 409 `WALLET_NAME_CONFLICT` (tên của ví đã ẩn vẫn được giữ theo unique key). Sửa ví đã ẩn hoặc sửa/xoá ID không tồn tại hay thuộc người khác trả 404 `NOT_FOUND`.
 - Danh mục sắp xếp theo `sortOrder`, `id` tăng dần. Trùng tên cùng người dùng và loại trả 409 `CATEGORY_NAME_CONFLICT`, kể cả tên đã ẩn; đổi loại danh mục đã có giao dịch (kể cả đã xoá) trả 422 `CATEGORY_TYPE_IN_USE`. Sắp xếp có ID không tồn tại/người khác trả 404; có danh mục của mình đã ẩn trả 422 `CATEGORY_ARCHIVED`; không cập nhật bất kỳ thứ tự nào khi danh sách không hợp lệ.
@@ -431,7 +431,7 @@ Các quy tắc v1 về sổ riêng và ownerId mô tả hành vi đang có. Cho 
 Ngày 16/12/2026, chủ dự án yêu cầu triển khai 6.1 rồi 6.2 trong lúc các mục nghiệm thu 5.5 và backup 5.6 vẫn theo dõi riêng. Hai tính năng được kiểm thử local với dữ liệu thử và phạm vi sổ đang hoạt động.
 
 - [x] **6.1** Xuất giao dịch trong khoảng ngày (gồm hai đầu) ra CSV UTF-8 BOM qua `platform.saveFile`. *Nghiệm thu:* giữ số tiền VND chính xác, giữ giao dịch còn hiệu lực của ví/danh mục đã ẩn, chặn công thức từ dữ liệu nhập và cô lập dữ liệu giữa các sổ. **Review PASS:** Cài đặt → Xuất giao dịch CSV, lint/typecheck, 558 test và Playwright tải tệp thực ở 390×844, 820×1180, 1440×900.
-- [ ] **6.2** Tìm giao dịch theo ghi chú trong sổ đang hoạt động. *Nghiệm thu:* chỉ trả các khoản còn hiệu lực, tìm qua nhiều ngày, phân trang ổn định và có trạng thái rỗng/lỗi trên giao diện.
+- [x] **6.2** Tìm giao dịch theo ghi chú trong sổ đang hoạt động, từ Ghi chép → Tìm ghi chú. *Nghiệm thu:* chỉ trả các khoản còn hiệu lực, tìm qua nhiều ngày, phân trang theo cursor và có trạng thái rỗng/lỗi. **Review PASS ngày 17/12/2026:** lint/typecheck và 560 test đạt. PostgreSQL local xác nhận cô lập sổ, bỏ giao dịch đã xoá và tìm nguyên văn với ký tự đặc biệt. 6 lượt Playwright tìm ghi chú và tải CSV đạt ở 390×844, 820×1180, 1440×900.
 
 ### Phase 7 — v1.2: App iOS/Android
 - [ ] **7.1** Thêm Capacitor 8 vào `apps/web`, adapter `platform/native` (secure storage, Google Sign-In, Filesystem/Share, Haptics). *Nghiệm thu:* chạy được trên Android emulator và iOS simulator, đăng nhập Google native.

@@ -392,9 +392,25 @@
   font-size: 16px;
 }
 
+.responsive-sheet[data-follow-keyboard] .transaction-create-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.responsive-sheet[data-follow-keyboard] .transaction-create-form fieldset {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 6px;
+  scroll-padding-block: 6px;
+}
+
 .responsive-sheet[data-follow-keyboard] .create-actions {
-  bottom: 0;
-  padding-block: 8px;
+  position: static;
+  flex: none;
+  margin-top: 0;
+  padding: 6px;
 }
 @media (max-width: 400px) {
   .category-grid {

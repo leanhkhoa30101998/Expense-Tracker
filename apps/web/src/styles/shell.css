@@ -687,8 +687,30 @@
 
 .responsive-sheet[data-follow-keyboard] {
   max-height: calc(var(--drawer-visible-height, 100dvh) - 16px);
+  padding: 8px clamp(12px, 4vw, 20px)
+    max(8px, calc(env(safe-area-inset-bottom) - var(--drawer-covered-height, 0px)));
+}
+
+.responsive-sheet[data-follow-keyboard] > [data-slot='drawer-header'] {
+  padding: 8px 2px 6px;
+}
+
+.responsive-sheet[data-follow-keyboard] > :first-child {
+  margin-top: 0;
+}
+
+.responsive-sheet[data-follow-keyboard][data-short-viewport] [data-slot='drawer-description'] {
+  /* Keep the accessible description while giving the fields more vertical room. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .responsive-sheet[data-follow-keyboard] > .sheet-body {
-  scroll-padding-block: 8px 84px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: 0;
 }

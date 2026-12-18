@@ -11,7 +11,7 @@ import { AppError } from '../../lib/errors.js';
 type Tx = Prisma.TransactionClient;
 const include = { wallet: true, category: true } as const;
 export type TransactionRow = Prisma.TransactionGetPayload<{ include: typeof include }>;
-const operation = 'POST /transactions';
+export type TransactionCreateOperation = 'POST /transactions' | 'BANK_OUTGOING_WEBHOOK';
 function missing() {
   return new AppError('NOT_FOUND', 404, 'Không tìm thấy giao dịch hoặc tham chiếu.');
 }
@@ -101,6 +101,7 @@ export function createTransactionsRepo(db: Prisma.TransactionClient) {
       hash: string,
       input: CreateTransactionInput,
       serialize: (row: TransactionRow) => Prisma.InputJsonObject,
+      operation: TransactionCreateOperation = 'POST /transactions',
     ) {
       // The transaction-scoped lock serializes a key across all server instances.
       // No lock or failed request survives rollback; the unique key remains a DB backstop.

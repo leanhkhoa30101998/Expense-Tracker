@@ -78,6 +78,30 @@ describe('API migration isolation', () => {
     );
   });
 
+  it('allows UAT only in a separate project on the live uat branch', async () => {
+    const raw = {
+      ...base,
+      MIGRATION_TARGET: 'uat',
+      NEON_PRODUCTION_PROJECT_ID: 'project-production',
+      PR_NUMBER: '',
+    };
+    const config = readMigrationEnv(raw);
+    const request = controlPlane({ name: 'uat' });
+    await expect(authorizeMigration(config, request)).resolves.toBe(base.DIRECT_URL);
+    expect(request).toHaveBeenCalledTimes(2);
+    await expect(
+      authorizeMigration(config, controlPlane({ name: 'main', default: true })),
+    ).rejects.toThrow('Refusing API migration');
+    const productionProject = controlPlane({ name: 'uat' });
+    await expect(
+      authorizeMigration(
+        readMigrationEnv({ ...raw, NEON_PRODUCTION_PROJECT_ID: base.NEON_PROJECT_ID }),
+        productionProject,
+      ),
+    ).rejects.toThrow('Refusing API migration');
+    expect(productionProject).not.toHaveBeenCalled();
+  });
+
   it.each([
     { name: 'main', default: true },
     { name: 'pr-43' },
@@ -159,7 +183,7 @@ describe('API migration isolation', () => {
       'utf8',
     );
     expect(workflow).toContain("if: github.ref == 'refs/heads/main'");
-    expect(workflow).toContain('ref: ${{ github.sha }}');
+    expect(workflow).toContain('ref: ${{ needs.authorize.outputs.sha }}');
     expect(workflow).not.toContain('pull_request:');
     expect(workflow).toContain('cancel-in-progress: false');
   });

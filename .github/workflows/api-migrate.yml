@@ -1,8 +1,21 @@
 name: Production API and web release
 
-# Preview stays disabled until isolated credentials and reviewed PR artifacts exist.
 on:
   workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Exact main commit accepted in UAT (40 lowercase hexadecimal characters)
+        type: string
+        required: true
+      uat_run_id:
+        description: Successful UAT workflow run ID for the same commit
+        type: string
+        required: true
+      uat_accepted:
+        description: I completed the manual UAT checklist for this run
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -12,14 +25,51 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  authorize:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.gate.outputs.sha }}
+    steps:
+      - name: Verify exact UAT run and main ancestry
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          UAT_RUN_ID: ${{ inputs.uat_run_id }}
+          UAT_ACCEPTED: ${{ inputs.uat_accepted }}
+        run: |
+          set -euo pipefail
+          [[ "$UAT_ACCEPTED" == true && "$RELEASE_SHA" =~ ^[a-f0-9]{40}$ && "$UAT_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          base="repos/$GITHUB_REPOSITORY"
+          workflow_id="$(gh api "$base/actions/workflows/uat.yml" --jq '.id')"
+          run="$(gh api "$base/actions/runs/$UAT_RUN_ID")"
+          jq -e --arg workflow "$workflow_id" --arg sha "$RELEASE_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            (.workflow_id | tostring) == $workflow and .head_sha == $sha and
+            .head_repository.full_name == $repo and .head_branch == "main" and
+            .event == "workflow_dispatch" and .status == "completed" and .conclusion == "success"
+          ' <<< "$run" > /dev/null
+          attempt="$(jq -er '.run_attempt | select(type == "number" and . > 0)' <<< "$run")"
+          gh api "$base/actions/runs/$UAT_RUN_ID/attempts/$attempt/jobs?per_page=100" |
+            jq -e 'any(.jobs[]; .name == "uat" and .conclusion == "success" and
+              any(.steps[]; .name == "UAT deployment and smoke checks passed" and .conclusion == "success"))' > /dev/null
+          gh api "$base/compare/$RELEASE_SHA...${GITHUB_SHA}" |
+            jq -e '.status == "ahead" or .status == "identical"' > /dev/null
+          echo "sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+          printf 'Accepted UAT run %s, attempt %s, commit `%s`.\n' "$UAT_RUN_ID" "$attempt" "$RELEASE_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: authorize
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: api-production
     env:
       RELEASE_TARGET: production
-      RELEASE_SHA: ${{ github.sha }}
+      RELEASE_SHA: ${{ needs.authorize.outputs.sha }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_API_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
       VERCEL_WEB_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
@@ -28,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.authorize.outputs.sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -62,7 +112,7 @@ jobs:
         run: >-
           pnpm dlx vercel@65.0.0 deploy --prebuilt --prod --yes --json --regions sin1
           --env DATABASE_URL --env JWT_SECRET --env GOOGLE_CLIENT_IDS --env WEB_ORIGIN --env NODE_ENV
-          --meta releaseSha=${{ github.sha }} --meta releaseComponent=api
+          --meta releaseSha="$RELEASE_SHA" --meta releaseComponent=api
           > node_modules/release-api-url.txt
         env:
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
@@ -87,7 +137,13 @@ jobs:
       - name: Publish prebuilt web for same immutable SHA
         run: >-
           pnpm dlx vercel@65.0.0 deploy --prebuilt --prod --yes --json
-          --meta releaseSha=${{ github.sha }} --meta releaseComponent=web
+          --meta releaseSha="$RELEASE_SHA" --meta releaseComponent=web
         env:
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Verify public production web and API routing
+        run: pnpm exec tsx apps/api/src/release.ts verify-web
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Record production candidate for acceptance
+        run: printf 'PROD smoke passed for `%s`. Manual PROD acceptance is pending.\n' "$RELEASE_SHA" >> "$GITHUB_STEP_SUMMARY"
